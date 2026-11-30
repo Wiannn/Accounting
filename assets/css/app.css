@@ -169,7 +169,6 @@ label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:6
 .ic-sub{font-size:12px;color:var(--muted);margin-top:3px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .ic-right{text-align:right;flex-shrink:0}
 .ic-amt{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
-.ic-amt-tag{font-size:11px;font-weight:400;color:var(--muted);margin-right:3px}
 .ic-sub2{font-size:12px;color:var(--muted);margin-top:2px}
 .ic-act{display:flex;gap:10px;flex-shrink:0}
 /* 员工工资：按员工展开月度明细 */

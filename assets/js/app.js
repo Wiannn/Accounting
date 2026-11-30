@@ -1622,7 +1622,7 @@ function renderBills() {
     const st = billState(b);
     const ist = invState(b);
     const periodText = b.period ? b.period.replace('-', '年') + '月' : '未设账期';
-    // 未收过款时待收与应收相同，只显示一次；部分收款时补一行应收
+    // 未收过款时应收即待收，只显示一次；部分收款时下方补一行待收
     const due = Number(b.amount) || 0;
     const sameAsDue = compareMoney(st.remaining, due) === 0;
     return '<div class="item-card" data-bill="' + b.id + '">'
@@ -1630,8 +1630,8 @@ function renderBills() {
       + '<div class="ic-title"><span class="badge badge-' + stBadge(st.key) + '">' + st.label + '</span><span class="badge badge-' + invBadge(ist.key) + '">' + ist.label + '</span></div>'
       + '<div class="ic-sub">' + esc(periodText) + ' · 已收 ' + fmtInt(paidOf(b.id)) + (Number(b.writeOff || 0) > 0 ? ' · 减免 ' + fmtInt(b.writeOff) : '') + '</div>'
       + '</div>'
-      + '<div class="ic-right"><div class="ic-amt"><span class="ic-amt-tag">待收</span>' + fmtInt(st.remaining) + '</div>'
-      + (sameAsDue ? '' : '<div class="ic-sub2">应收 ' + fmtInt(due) + '</div>') + '</div>'
+      + '<div class="ic-right"><div class="ic-amt">' + fmtInt(due) + '</div>'
+      + (sameAsDue ? '' : '<div class="ic-sub2">待收 ' + fmtInt(st.remaining) + '</div>') + '</div>'
       + '</div>';
   };
   // 默认展示所有客户，无待收账单的客户显示「全部已结清」
