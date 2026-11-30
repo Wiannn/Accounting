@@ -2569,26 +2569,73 @@ function renderWageGen() {
   $('#wage-amount').disabled = !pending.length;
 }
 
+let wageOpenEmp = null;
+function wageEmpSort(a, b) {
+  // 离职排最下面，其余按职位、姓名排序
+  if (!!a.active !== !!b.active) return (b.active ? 1 : 0) - (a.active ? 1 : 0);
+  const ai = ROLE_ORDER.indexOf(a.role);
+  const bi = ROLE_ORDER.indexOf(b.role);
+  const ar = ai < 0 ? ROLE_ORDER.length : ai;
+  const br = bi < 0 ? ROLE_ORDER.length : bi;
+  if (ar !== br) return ar - br;
+  return (a.name || '').localeCompare(b.name || '', 'zh-CN');
+}
+const wageBadge = s => s === 'paid' ? '<span class="badge badge-ok">已发</span>' : s === 'partial' ? '<span class="badge badge-info">部分发放</span>' : '<span class="badge badge-gray">待发</span>';
+
+function wageMonthHtml(w) {
+  const paid = wagePaid(w);
+  const due = Number(w.amount) || 0;
+  const st = wageStatus(w);
+  const left = Math.max(0, subtractMoney(due, paid));
+  const abs = absCount(w);
+  const pays = (w.payments || []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  const payHtml = pays.length
+    ? '<div class="wage-pays">发放：' + pays.map(p => '<span class="wage-pay-chip">' + esc(p.date || '—') + ' <b>' + fmtInt(p.amount) + '</b></span>').join('') + '</div>'
+    : '<div class="wage-pays"><span class="wage-pay-chip muted">未发放</span></div>';
+  return '<div class="wage-month" data-wage="' + w.id + '">'
+    + '<div class="wage-month-top">'
+    + '<span class="wage-month-period">' + esc(w.period) + '</span>' + wageBadge(st)
+    + '<span class="wage-month-nums">应发 <b>' + (due > 0 ? fmtInt(due) : '未设定') + '</b>'
+    + ' · 实发 <b>' + fmtInt(paid) + '</b>'
+    + (left > 0 ? ' · 待发 <b>' + fmtInt(left) + '</b>' : '') + '</span>'
+    + '</div>'
+    + (abs > 0 ? '<div class="wage-month-abs">缺勤 ' + abs + ' 天</div>' : '')
+    + payHtml
+    + '</div>';
+}
+
 function renderWageList() {
   const m = $('#wage-filter-month').value;
   const st = $('#wage-filter-status').value;
   const n = ($('#wage-filter-name').value || '').trim();
-  const stLabel = s => s === 'paid' ? '<span class="badge badge-ok">已发</span>' : s === 'partial' ? '<span class="badge badge-info">部分发放</span>' : '<span class="badge badge-gray">待发</span>';
-  let list = S.wages.slice().sort((a, b) => b.period.localeCompare(a.period) || empName(a.employeeId).localeCompare(empName(b.employeeId), 'zh'));
+  let list = S.wages.slice();
   if (m) list = list.filter(w => w.period === m);
-  if (st === 'pending') list = list.filter(w => wageStatus(w) === 'pending');
-  if (st === 'partial') list = list.filter(w => wageStatus(w) === 'partial');
-  if (st === 'paid') list = list.filter(w => wageStatus(w) === 'paid');
+  if (st) list = list.filter(w => wageStatus(w) === st);
   if (n) list = list.filter(w => empName(w.employeeId).indexOf(n) >= 0);
-  $('#wage-list').innerHTML = list.map(w => {
-    const paid = wagePaid(w);
-    const abs = absCount(w);
-    return '<div class="item-card" data-wage="' + w.id + '">'
+  const groups = {};
+  list.forEach(w => { (groups[w.employeeId] = groups[w.employeeId] || []).push(w); });
+  const emps = Object.keys(groups).map(id => S.employees.find(e2 => e2.id === id) || { id, name: empName(id) || '未命名员工', role: '', active: true });
+  emps.sort(wageEmpSort);
+  $('#wage-list').innerHTML = emps.map(e2 => {
+    const ws = groups[e2.id].slice().sort((a, b) => b.period.localeCompare(a.period));
+    const sumDue = sumMoney(ws.map(w => w.amount));
+    const sumPaid = sumMoney(ws.map(w => wagePaid(w)));
+    const sumLeft = Math.max(0, subtractMoney(sumDue, sumPaid));
+    const open = wageOpenEmp === e2.id;
+    return '<div class="wage-emp' + (open ? ' open' : '') + '">'
+      + '<div class="item-card wage-emp-head" data-emp-toggle="' + e2.id + '">'
       + '<div class="ic-main">'
-      + '<div class="ic-title">' + esc(empName(w.employeeId)) + ' ' + stLabel(wageStatus(w)) + '</div>'
-      + '<div class="ic-sub">' + esc(w.period) + ' · ' + (abs === 0 ? '全勤' : '缺勤 ' + abs + ' 天') + '</div>'
+      + '<div class="ic-title">' + esc(e2.name)
+      + (e2.role ? ' <span class="badge badge-info">' + esc(e2.role) + '</span>' : '')
+      + (e2.active ? '' : ' <span class="badge badge-gray">离职</span>')
+      + ' <span class="wage-caret">' + (open ? '▾' : '▸') + '</span></div>'
+      + '<div class="ic-sub">共 ' + ws.length + ' 个月 · 应发 ' + fmtInt(sumDue) + ' · 实发 ' + fmtInt(sumPaid)
+      + (sumLeft > 0 ? ' · 待发 ' + fmtInt(sumLeft) : '') + '</div>'
       + '</div>'
-      + '<div class="ic-right"><div class="ic-amt">' + fmtInt(w.amount) + ' 元</div><div class="ic-sub2">' + (wageStatus(w) === 'pending' ? '未发放' : '已发 ' + fmtInt(paid)) + '</div></div>'
+      + '<div class="ic-right"><div class="ic-amt">' + fmtInt(sumLeft > 0 ? sumLeft : sumPaid) + '</div>'
+      + '<div class="ic-sub2">' + (sumLeft > 0 ? '待发合计' : '实发合计') + '</div></div>'
+      + '</div>'
+      + (open ? '<div class="wage-months">' + ws.map(wageMonthHtml).join('') + '</div>' : '')
       + '</div>';
   }).join('') || '<div class="empty" style="padding:18px;text-align:center;color:var(--muted)">暂无工资单</div>';
 }
@@ -2598,8 +2645,13 @@ $('#wage-filter-status').addEventListener('change', renderWageList);
 $('#wage-filter-name').addEventListener('input', renderWageList);
 
 $('#wage-list').addEventListener('click', e => {
-  const tr = e.target.closest('.item-card[data-wage]');
-  if (tr) openWageModal(tr.dataset.wage);
+  const month = e.target.closest('.wage-month[data-wage]');
+  if (month) { openWageModal(month.dataset.wage); return; }
+  const head = e.target.closest('[data-emp-toggle]');
+  if (head) {
+    wageOpenEmp = wageOpenEmp === head.dataset.empToggle ? null : head.dataset.empToggle;
+    renderWageList();
+  }
 });
 
 let currentWageId = null;
