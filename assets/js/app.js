@@ -2482,7 +2482,6 @@ async function saveBillEdit() {
 
 /* ---------- 员工工资 ---------- */
 function renderWages() {
-  pickifySelect($('#wage-filter-status'), { placeholder: '全部状态' });
   renderEmpList(); // 弹窗未打开时 #emp-list 不存在，内部安全返回
   renderWageList();
   if (empDetailId && !$('#emp-detail').classList.contains('hidden')) renderEmpDetail(empDetailId);
@@ -2597,13 +2596,7 @@ function wagePayDateText(w) {
 }
 
 function renderWageList() {
-  const m = $('#wage-filter-month').value;
-  const st = $('#wage-filter-status').value;
-  const n = ($('#wage-filter-name').value || '').trim();
-  let list = S.wages.slice();
-  if (m) list = list.filter(w => w.period === m);
-  if (st) list = list.filter(w => wageStatus(w) === st);
-  if (n) list = list.filter(w => empName(w.employeeId).indexOf(n) >= 0);
+  const list = S.wages;
   const groups = {};
   list.forEach(w => { (groups[w.employeeId] = groups[w.employeeId] || []).push(w); });
   const emps = Object.keys(groups).map(id => S.employees.find(e2 => e2.id === id) || { id, name: empName(id) || '未命名员工', role: '', active: true });
@@ -2690,10 +2683,6 @@ function renderEmpDetail(eid) {
     + '<p class="muted" style="margin-top:8px">点击月份可查看发放明细、登记发放或修改工资</p>'
     + '</div>';
 }
-
-$('#wage-filter-month').addEventListener('change', renderWageList);
-$('#wage-filter-status').addEventListener('change', renderWageList);
-$('#wage-filter-name').addEventListener('input', renderWageList);
 
 $('#wage-list').addEventListener('click', e => {
   const detailBtn = e.target.closest('[data-empdetail]');
