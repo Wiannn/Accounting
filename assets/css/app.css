@@ -171,26 +171,7 @@ label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:6
 .ic-amt{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
 .ic-sub2{font-size:12px;color:var(--muted);margin-top:2px}
 .ic-act{display:flex;gap:10px;flex-shrink:0}
-/* 员工工资：按员工展开月度明细 */
-.wage-emp{display:flex;flex-direction:column;gap:8px;min-width:0}
-.wage-emp-head{cursor:pointer;min-width:0}
-.wage-caret{color:var(--muted);font-size:11px}
-.wage-months{display:flex;flex-direction:column;gap:8px;margin:0 0 4px;min-width:0}
-.wage-month{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius-m);padding:10px 12px;cursor:pointer;transition:background .15s;min-width:0}
-.wage-month:hover,.wage-month:active{background:var(--gray-bg)}
-.wage-month-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.wage-month-period{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
-.wage-month-nums{margin-left:auto;font-size:12px;color:var(--muted);text-align:right}
-.wage-month-nums b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
-.wage-month-abs{font-size:12px;color:var(--warn);margin-top:4px}
-.wage-pays{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-top:6px}
-.wage-pay-chip{background:var(--gray-bg);border-radius:999px;padding:2px 8px}
-.wage-pay-chip b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
-/* 手机窄屏：金额行换到月份下方独立一行，避免横向撑开卡片 */
-@media(max-width:520px){
-  .wage-month-top{align-items:flex-start}
-  .wage-month-nums{flex-basis:100%;margin-left:0;text-align:left}
-}
+/* 员工工资明细页复用客户详情页的标题与表格样式 */
 .inline-form{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .inline-form input{flex:1;min-width:110px}
 .modal-foot{margin-top:18px;padding-top:14px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}

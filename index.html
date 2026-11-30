@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=20261122">
 <title>公司记账</title>
   <link rel="icon" type="image/x-icon" href="assets/favicon.ico?v=20260521">
-<link rel="stylesheet" href="assets/css/app.css?v=81">
+<link rel="stylesheet" href="assets/css/app.css?v=82">
 </head>
 <body>
 <div id="app">
@@ -218,24 +218,38 @@
     </section>
 
     <section id="page-wages" class="page">
-      <div class="cards">
-        <div class="card add-card slim" id="card-emp-manage"><span class="card-label">员工管理</span><span class="slim-plus">＋</span></div>
-        <div class="card add-card slim" id="card-wage-gen"><span class="card-label">生成月工资单</span><span class="slim-plus">＋</span></div>
-      </div>
-      <div class="panel">
-        <div class="panel-title">员工工资 <span class="muted" style="font-weight:normal;font-size:12px">（点击员工展开每月明细）</span>
-          <span class="filters">
-            <input type="text" id="wage-filter-name" placeholder="搜索姓名" style="width:140px">
-            <input type="month" id="wage-filter-month">
-            <select id="wage-filter-status">
-              <option value="">全部状态</option>
-              <option value="pending">待发</option>
-              <option value="partial">部分发放</option>
-              <option value="paid">已发</option>
-            </select>
-          </span>
+      <div id="wage-main">
+        <div class="cards">
+          <div class="card add-card slim" id="card-emp-manage"><span class="card-label">员工管理</span><span class="slim-plus">＋</span></div>
+          <div class="card add-card slim" id="card-wage-gen"><span class="card-label">生成月工资单</span><span class="slim-plus">＋</span></div>
         </div>
-        <div class="item-list" id="wage-list"></div>
+        <div class="panel">
+          <div class="panel-title">员工工资 <span class="muted" style="font-weight:normal;font-size:12px">（点击员工查看工资明细）</span>
+            <span class="filters">
+              <input type="text" id="wage-filter-name" placeholder="搜索姓名" style="width:140px">
+              <input type="month" id="wage-filter-month">
+              <select id="wage-filter-status">
+                <option value="">全部状态</option>
+                <option value="pending">待发</option>
+                <option value="partial">部分发放</option>
+                <option value="paid">已发</option>
+              </select>
+            </span>
+          </div>
+          <div class="item-list" id="wage-list"></div>
+        </div>
+      </div>
+      <div id="emp-detail" class="hidden">
+        <div class="page-head cust-detail-head">
+          <button class="ghost back-btn" id="btn-emp-detail-back" title="返回">‹</button>
+          <h1>工资明细 · <span id="emp-detail-name"></span></h1>
+          <div class="cust-detail-year-picker">
+            <button class="ghost year-nav" id="btn-emp-year-prev" title="上一年">‹</button>
+            <span id="emp-detail-year-label"></span>
+            <button class="ghost year-nav" id="btn-emp-year-next" title="下一年">›</button>
+          </div>
+        </div>
+        <div id="emp-detail-body"></div>
       </div>
     </section>
 
@@ -272,6 +286,6 @@
 <div id="toast" class="hidden"></div>
 
 <script src="assets/js/ledger-core.js?v=140"></script>
-<script src="assets/js/app.js?v=148"></script>
+<script src="assets/js/app.js?v=149"></script>
 </body>
 </html>
