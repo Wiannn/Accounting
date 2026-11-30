@@ -2603,20 +2603,22 @@ function renderWageList() {
   emps.sort(wageEmpSort);
   $('#wage-list').innerHTML = emps.map(e2 => {
     const ws = groups[e2.id].slice().sort((a, b) => b.period.localeCompare(a.period));
-    const sumDue = sumMoney(ws.map(w => w.amount));
-    const sumPaid = sumMoney(ws.map(w => wagePaid(w)));
-    const sumLeft = Math.max(0, subtractMoney(sumDue, sumPaid));
+    // 展开框只显示未结清的月份，已发工资收进「工资明细」
+    const pendingWs = ws.filter(w => wageStatus(w) !== 'paid');
+    const pendingLeft = Math.max(0, subtractMoney(
+      sumMoney(pendingWs.map(w => w.amount)),
+      sumMoney(pendingWs.map(w => wagePaid(w)))
+    ));
     const open = wageOpenEmp === e2.id;
-    const monthsHtml = ws.map(w => {
+    const monthsHtml = pendingWs.map(w => {
       const due = Number(w.amount) || 0;
       const paid = wagePaid(w);
       const left = Math.max(0, subtractMoney(due, paid));
       return '<tr class="clickable" data-wage="' + w.id + '"><td>' + esc(w.period) + '</td>'
         + '<td>' + (due > 0 ? fmtInt(due) : '<span class="muted">未设定</span>') + '</td>'
         + '<td>' + fmtInt(paid) + '</td><td>' + fmtInt(left) + '</td>'
-        + '<td>' + wageBadge(wageStatus(w)) + '</td>'
-        + '<td>' + esc(wagePayDateText(w)) + '</td></tr>';
-    }).join('');
+        + '<td>' + wageBadge(wageStatus(w)) + '</td></tr>';
+    }).join('') || '<tr><td colspan="5" class="empty">暂无待发工资</td></tr>';
     return '<div class="wage-emp' + (open ? ' open' : '') + '">'
       + '<div class="item-card wage-emp-head" data-emp-toggle="' + e2.id + '">'
       + '<div class="ic-main">'
@@ -2624,12 +2626,13 @@ function renderWageList() {
       + (e2.role ? ' <span class="badge badge-info">' + esc(e2.role) + '</span>' : '')
       + (e2.active ? '' : ' <span class="badge badge-gray">离职</span>')
       + ' <span class="wage-caret">' + (open ? '▾' : '▸') + '</span></div>'
-      + '<div class="ic-sub">共 ' + ws.length + ' 个月 · 应发 ' + fmtInt(sumDue) + ' · 实发 ' + fmtInt(sumPaid)
-      + (sumLeft > 0 ? ' · 待发 ' + fmtInt(sumLeft) : '') + '</div>'
+      + '<div class="ic-sub">' + (pendingWs.length
+        ? '待发 ' + pendingWs.length + ' 个月 · 待发合计 ' + fmtInt(pendingLeft)
+        : '工资已全部发放') + '</div>'
       + '</div>'
       + '</div>'
       + (open ? '<div class="wage-expand">'
-        + '<table class="mini-table"><thead><tr><th>月份</th><th>应发</th><th>实发</th><th>待发</th><th>状态</th><th>发放日期</th></tr></thead><tbody>'
+        + '<table class="mini-table"><thead><tr><th>月份</th><th>应发</th><th>实发</th><th>待发</th><th>状态</th></tr></thead><tbody>'
         + monthsHtml + '</tbody></table>'
         + '<div class="wage-expand-foot"><button class="ghost small" data-empdetail="' + e2.id + '">工资明细</button></div>'
         + '</div>' : '')

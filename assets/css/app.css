@@ -173,7 +173,8 @@ label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:6
 .ic-act{display:flex;gap:10px;flex-shrink:0}
 /* 员工展开：月度工资表 + 左下角工资明细入口 */
 .wage-emp{display:flex;flex-direction:column;gap:8px;min-width:0}
-.wage-emp-head{cursor:pointer;min-width:0;background:var(--gray-bg)}
+.wage-emp-head{cursor:pointer;min-width:0}
+.item-card.wage-emp-head{background:var(--gray-bg)}
 .wage-caret{color:var(--muted);font-size:11px}
 .wage-expand{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius-m);padding:10px 12px;overflow-x:auto}
 .wage-expand-foot{margin-top:8px;text-align:left}
