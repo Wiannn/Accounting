@@ -2591,7 +2591,7 @@ function wageMonthHtml(w) {
   const pays = (w.payments || []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
   const payHtml = pays.length
     ? '<div class="wage-pays">发放：' + pays.map(p => '<span class="wage-pay-chip">' + esc(p.date || '—') + ' <b>' + fmtInt(p.amount) + '</b></span>').join('') + '</div>'
-    : '<div class="wage-pays"><span class="wage-pay-chip muted">未发放</span></div>';
+    : '';
   return '<div class="wage-month" data-wage="' + w.id + '">'
     + '<div class="wage-month-top">'
     + '<span class="wage-month-period">' + esc(w.period) + '</span>' + wageBadge(st)
