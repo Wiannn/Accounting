@@ -2632,9 +2632,6 @@ function renderWageList() {
       + '<div class="ic-sub">共 ' + ws.length + ' 个月 · 应发 ' + fmtInt(sumDue) + ' · 实发 ' + fmtInt(sumPaid)
       + (sumLeft > 0 ? ' · 待发 ' + fmtInt(sumLeft) : '') + '</div>'
       + '</div>'
-      + '<div class="ic-right"><div class="ic-amt">' + fmtInt(sumLeft > 0 ? sumLeft : sumPaid) + '</div>'
-      + '<div class="ic-sub2">' + (sumLeft > 0 ? '待发合计' : '实发合计') + '</div></div>'
-      + '</div>'
       + (open ? '<div class="wage-months">' + ws.map(wageMonthHtml).join('') + '</div>' : '')
       + '</div>';
   }).join('') || '<div class="empty" style="padding:18px;text-align:center;color:var(--muted)">暂无工资单</div>';

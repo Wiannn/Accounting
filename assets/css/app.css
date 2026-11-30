@@ -175,7 +175,7 @@ label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:6
 .wage-emp{display:flex;flex-direction:column;gap:8px}
 .wage-emp-head{cursor:pointer}
 .wage-caret{color:var(--muted);font-size:11px}
-.wage-months{display:flex;flex-direction:column;gap:8px;margin:0 0 4px 12px;padding-left:10px;border-left:2px solid var(--border)}
+.wage-months{display:flex;flex-direction:column;gap:8px;margin:0 0 4px}
 .wage-month{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius-m);padding:10px 12px;cursor:pointer;transition:background .15s}
 .wage-month:hover,.wage-month:active{background:var(--gray-bg)}
 .wage-month-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -231,14 +231,14 @@ label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:6
 .ledger-topbar .lb-month:focus-within{outline:2px solid rgba(0,100,250,.15);border-color:var(--primary)}
 .ledger-topbar .lb-month input[type=month]{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;margin:0;padding:0;border:0;opacity:0;font-size:16px;cursor:pointer}
 .ledger-stats{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:stretch}
-.ledger-stats .lb-stat{min-width:0;background:#fff;border-radius:var(--radius-m);padding:10px 12px;text-align:center}
+.ledger-stats .lb-stat{min-width:0;background:#fff;border-radius:var(--radius-m);padding:10px 8px;text-align:center;overflow:hidden}
 .ledger-stats .lb-stat.expense-stat{border:1px solid rgba(252,136,0,.45);cursor:pointer;user-select:none}
 .ledger-stats .lb-stat.income-stat{border:1px solid rgba(59,179,70,.45)}
 .item-card.flash-new{animation:flashNew 1.8s ease}
 .item-card.inactive{opacity:.55;border-style:dashed}
 @keyframes flashNew{0%,60%{background:#FFF8EA;border-color:rgba(252,136,0,.45)}100%{background:var(--panel)}}
 .ledger-stats .lb-stat-label{font-size:12px;color:var(--muted);margin-bottom:2px}
-.ledger-stats .lb-stat-num{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.ledger-stats .lb-stat-num{font-size:clamp(11px,3.6vw,15px);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ledger-stats .lb-stat-num.pos{color:var(--ok)}
 .ledger-stats .lb-stat-num.neg{color:var(--warn)}
 .ledger-list{padding-bottom:90px}
