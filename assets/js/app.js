@@ -2816,14 +2816,14 @@ $('#btn-export-xlsx').addEventListener('click', async () => {
   XLSX.utils.book_append_sheet(wb, ws1, '收支明细');
 
   // 工作表2：应收台账
-  const r2 = [['客户', '账期', '应收(元)', '减免/多收(元)', '已收(元)', '未收(元)', '收款状态', '开票状态', '说明']];
+  const r2 = [['客户', '账期', '应收(元)', '减免/多收(元)', '已收(元)', '未收(元)', '收款状态', '开票状态', '说明', '备注']];
   S.bills.filter(billInMonth).sort((a, b) => custName(a.customerId).localeCompare(custName(b.customerId), 'zh') || (a.period || '').localeCompare(b.period || '')).forEach(b => {
     const st = billState(b);
     const adjust = billAdjustValue(b, st);
-    r2.push([custName(b.customerId), b.period, b.amount, adjust, paidOf(b.id), st.remaining, st.label, invState(b).label, adjust > 0 ? '减免' : (adjust < 0 ? '多收' : '')]);
+    r2.push([custName(b.customerId), b.period, b.amount, adjust, paidOf(b.id), st.remaining, st.label, invState(b).label, adjust > 0 ? '减免' : (adjust < 0 ? '多收' : ''), b.note || '']);
   });
   const ws2 = XLSX.utils.aoa_to_sheet(r2);
-  ws2['!cols'] = [{ wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 10 }, { wch: 8 }];
+  ws2['!cols'] = [{ wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 10 }, { wch: 8 }, { wch: 28 }];
   XLSX.utils.book_append_sheet(wb, ws2, '应收台账');
 
   // 工作表3：收款记录
