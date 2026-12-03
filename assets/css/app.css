@@ -327,6 +327,20 @@ label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:6
 .exp-bar-fill{height:100%;background:linear-gradient(90deg,var(--warn),var(--danger));border-radius:999px;transition:width .35s}
 .exp-bar-fill-pos{background:linear-gradient(90deg,#3BB346,#0064FA)}
 .exp-total-row{display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding-top:12px;border-top:1px solid var(--border);font-size:16px}
+/* 待收排名 */
+.rank-sum{display:flex;justify-content:space-between;align-items:baseline;padding:10px 12px;margin-bottom:14px;background:var(--gray-bg);border-radius:10px;font-size:14px}
+.rank-sum b{font-size:16px}
+.rank-list{display:flex;flex-direction:column;gap:12px}
+.rank-row{display:flex;align-items:flex-start;gap:10px}
+.rank-no{flex:0 0 20px;height:20px;line-height:20px;text-align:center;border-radius:6px;background:var(--gray-bg);color:var(--muted);font-size:12px;margin-top:2px}
+.rank-no.top{background:var(--warn);color:#fff;font-weight:600}
+.rank-body{flex:1;min-width:0}
+.rank-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:5px}
+.rank-name{font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank-amt{font-size:14px;color:var(--warn);white-space:nowrap}
+.rank-pct{color:var(--muted);font-size:12px}
+.rank-track{height:8px;background:var(--gray-bg);border-radius:999px;overflow:hidden}
+.rank-fill{height:100%;background:linear-gradient(90deg,var(--warn),var(--danger));border-radius:999px;transition:width .35s}
 /* 年度趋势图卡片 */
 .year-trend-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius-m);padding:14px;margin-bottom:14px}
 .year-trend-card svg{display:block;width:100%;margin:8px 0}

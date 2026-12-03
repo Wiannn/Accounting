@@ -489,15 +489,21 @@ function renderUnpaidByCustomer(period) {
   if (!rows.length) {
     return '<div class="empty" style="padding:24px;text-align:center;color:var(--muted)">' + (period.length === 4 ? '本年' : '本月') + '暂无待收账款</div>';
   }
-  return rows.map(r => {
+  const max = rows.length ? rows[0].amount : 0;
+  const head = '<div class="rank-sum"><span>待收合计 <b class="neg">' + fmt(total) + '</b></span><span class="muted">共 ' + rows.length + ' 家</span></div>';
+  return head + '<div class="rank-list">' + rows.map((r, i) => {
     const pct = total > 0 ? (r.amount / total * 100).toFixed(1) : '0.0';
-    return '<div class="exp-bar-row">'
-      + '<div class="exp-bar-head"><span class="exp-bar-name">' + esc(custName(r.cid)) + '</span><span class="exp-bar-amt neg">' + fmt(r.amount) + ' <span class="muted" style="font-size:12px">' + pct + '%</span></span></div>'
-      + '<div class="exp-bar-track"><div class="exp-bar-fill" style="width:' + pct + '%"></div></div>'
+    const width = max > 0 ? Math.max(2, r.amount / max * 100).toFixed(1) : '0';
+    return '<div class="rank-row">'
+      + '<span class="rank-no' + (i < 3 ? ' top' : '') + '">' + (i + 1) + '</span>'
+      + '<div class="rank-body">'
+      + '<div class="rank-head"><span class="rank-name">' + esc(custName(r.cid)) + '</span>'
+      + '<span class="rank-amt">' + fmt(r.amount) + ' <span class="rank-pct">' + pct + '%</span></span></div>'
+      + '<div class="rank-track"><div class="rank-fill" style="width:' + width + '%"></div></div>'
+      + '</div>'
       + '</div>';
-  }).join('')
-  + '<div class="exp-total-row"><span class="strong">合计</span><span class="strong neg">' + fmt(total) + '</span></div>'
-  + '<p class="muted" style="margin-top:10px">口径：' + (period.length === 4 ? '当年' : '当月') + '账期账单中仍未收清的金额</p>';
+  }).join('') + '</div>'
+    + '<p class="muted" style="margin-top:12px">口径：' + (period.length === 4 ? '当年' : '当月') + '账期账单中仍未收清的金额；百分比为占待收合计的比例</p>';
 }
 
 // 事件绑定
