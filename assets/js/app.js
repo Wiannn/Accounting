@@ -446,7 +446,7 @@ function renderCustIncomeTable(period) {
     writeOff: round2(agg[cid].writeOff),
     received: round2(agg[cid].received),
     cash: round2(agg[cid].cash),
-  })).sort((a, b) => b.receivable - a.receivable || b.cash - a.cash);
+  })).sort((a, b) => compareMoney(addMoney(b.received, b.cash), addMoney(a.received, a.cash)) || compareMoney(b.receivable, a.receivable));
   if (!rows.length) {
     return '<div class="empty" style="padding:24px;text-align:center;color:var(--muted)">' + (period.length === 4 ? '本年' : '本月') + '暂无收入</div>';
   }
