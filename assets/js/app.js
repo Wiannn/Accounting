@@ -2128,9 +2128,16 @@ const handleModalClick = async e => {
     if (!w) return;
     const day = Number(t.dataset.absDay);
     const d = w.period + '-' + String(day).padStart(2, '0');
-    const dates = (w.absenceDates || []).slice();
-    const idx = dates.indexOf(d);
-    if (idx >= 0) dates.splice(idx, 1); else dates.push(d);
+    const att = Object.assign({}, w.attendance || {});
+    const absSet = new Set(w.absenceDates || []);
+    // 兼容旧数据：absenceDates 里有但 attendance 没记的，视为缺勤
+    let cur = att[d] || (absSet.has(d) ? 'absent' : '');
+    // 循环：无 → 出勤 → 缺勤 → 加班 → 无
+    const next = cur === 'work' ? 'absent' : cur === 'absent' ? 'overtime' : cur === 'overtime' ? '' : 'work';
+    if (next) att[d] = next; else delete att[d];
+    if (next === 'absent') absSet.add(d); else absSet.delete(d);
+    const dates = Array.from(absSet);
+    w.attendance = att;
     w.absenceDates = dates;
     w.absence = dates.length;
     await dbPut('wages', w);
@@ -2733,12 +2740,17 @@ function openWageModal(wid) {
   const firstWeekday = new Date(y, m - 1, 1).getDay();
   const daysInMonth = new Date(y, m, 0).getDate();
   const absSet = new Set(w.absenceDates || []);
+  const att = w.attendance || {};
+  const workDays = Object.values(att).filter(v => v === 'work').length;
+  const otDays = Object.values(att).filter(v => v === 'overtime').length;
   const weekNames = ['日', '一', '二', '三', '四', '五', '六'];
   let calCells = weekNames.map(n => '<div class="cal-head">' + n + '</div>').join('');
   for (let i = 0; i < firstWeekday; i++) calCells += '<div class="cal-day empty"></div>';
   for (let d = 1; d <= daysInMonth; d++) {
     const dateStr = w.period + '-' + String(d).padStart(2, '0');
-    calCells += '<button class="cal-day' + (absSet.has(dateStr) ? ' selected' : '') + '" data-abs-day="' + d + '">' + d + '</button>';
+    const state = att[dateStr] || (absSet.has(dateStr) ? 'absent' : '');
+    const cls = state === 'work' ? ' cal-work' : state === 'absent' ? ' cal-absent' : state === 'overtime' ? ' cal-overtime' : '';
+    calCells += '<button class="cal-day' + cls + '" data-abs-day="' + d + '">' + d + '</button>';
   }
   const pad = (7 - ((firstWeekday + daysInMonth) % 7)) % 7;
   for (let i = 0; i < pad; i++) calCells += '<div class="cal-day empty"></div>';
@@ -2771,8 +2783,9 @@ function openWageModal(wid) {
     + '<div class="kv"><span>工资金额</span><input type="number" id="wage-amount-edit" value="' + w.amount + '" min="0" step="1" style="width:120px"> <button class="ghost small" id="btn-wage-amount-save">保存</button></div>'
     + '<div class="kv"><span>状态</span><b>' + stBadge + '</b></div>'
     + remainderHint
-    + '<div class="kv"><span>缺勤天数</span><b>' + absSet.size + ' 天</b></div>'
-    + '<div class="kv" style="display:block"><span>缺勤日期（点击日期切换，红色为缺勤）</span>'
+    + '<div class="kv"><span>打卡统计</span><b>出勤 ' + workDays + ' 天 · 缺勤 ' + absSet.size + ' 天 · 加班 ' + otDays + ' 天</b></div>'
+    + '<div class="kv" style="display:block"><span>点击日期切换：无 → 出勤 → 缺勤 → 加班 → 无</span>'
+    + '<div class="cal-legend"><span><i class="work"></i>出勤</span><span><i class="absent"></i>缺勤</span><span><i class="overtime"></i>加班</span></div>'
     + '<div class="cal-grid" id="wage-abs-cal">' + calCells + '</div></div>'
     + '<div style="border-top:1px solid var(--border);margin:12px 0"></div>'
     + '<div class="sub-title">发放记录</div>'

@@ -1,4 +1,4 @@
-﻿﻿﻿﻿﻿﻿﻿﻿*{box-sizing:border-box;margin:0;padding:0}
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿*{box-sizing:border-box;margin:0;padding:0}
 /* 视觉令牌对齐 Semi Design 默认主题（蓝 #0064FA / 灰阶 text-0~2 / 细边框 / 小圆角） */
 :root{
   --primary:#0064FA; --primary-d:#0062D6;
@@ -77,7 +77,18 @@ button{font-family:inherit}
 .cal-head{text-align:center;font-size:12px;color:var(--muted);padding:4px 0}
 .cal-day{border:1px solid var(--border);background:#fff;border-radius:var(--radius-m);padding:8px 0;font-size:14px;cursor:pointer;color:var(--text);transition:.15s}
 .cal-day:hover:not(.empty){border-color:var(--primary);color:var(--primary)}
-.cal-day.selected{background:var(--primary);color:#fff;border-color:var(--primary)}
+.cal-day.cal-work{background:#E8F7EA;color:#1F7A33;border-color:#B7E2BF}
+.cal-day.cal-work:hover{color:#1F7A33;border-color:#8FD19B}
+.cal-day.cal-absent{background:#0064FA;color:#fff;border-color:#0064FA}
+.cal-day.cal-overtime{background:#1E7B34;color:#fff;border-color:#1E7B34}
+.cal-day.cal-absent:hover{color:#fff;border-color:#0064FA}
+.cal-day.cal-overtime:hover{color:#fff;border-color:#1E7B34}
+.cal-legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin:6px 0 2px}
+.cal-legend span{display:inline-flex;align-items:center;gap:5px}
+.cal-legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.cal-legend i.work{background:#E8F7EA;border:1px solid #B7E2BF}
+.cal-legend i.absent{background:#0064FA}
+.cal-legend i.overtime{background:#1E7B34}
 .cal-day.empty{background:transparent;border:none;cursor:default}
 .mini-btn{background:var(--gray-bg);border:none;border-radius:6px;padding:7px 10px;font-size:12px;color:var(--text);cursor:pointer;white-space:nowrap}
 input,select{font-family:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-m);background:#fff;color:var(--text)}
