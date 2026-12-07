@@ -2132,8 +2132,8 @@ const handleModalClick = async e => {
     const absSet = new Set(w.absenceDates || []);
     // 兼容旧数据：absenceDates 里有但 attendance 没记的，视为缺勤
     let cur = att[d] || (absSet.has(d) ? 'absent' : '');
-    // 循环：无 → 出勤 → 缺勤 → 加班 → 无
-    const next = cur === 'work' ? 'absent' : cur === 'absent' ? 'overtime' : cur === 'overtime' ? '' : 'work';
+    // 循环：无 → 出勤 → 加班 → 缺勤 → 无
+    const next = cur === 'work' ? 'overtime' : cur === 'overtime' ? 'absent' : cur === 'absent' ? '' : 'work';
     if (next) att[d] = next; else delete att[d];
     if (next === 'absent') absSet.add(d); else absSet.delete(d);
     const dates = Array.from(absSet);
@@ -2784,8 +2784,8 @@ function openWageModal(wid) {
     + '<div class="kv"><span>状态</span><b>' + stBadge + '</b></div>'
     + remainderHint
     + '<div class="kv"><span>打卡统计</span><b>出勤 ' + workDays + ' 天 · 缺勤 ' + absSet.size + ' 天 · 加班 ' + otDays + ' 天</b></div>'
-    + '<div class="kv" style="display:block"><span>点击日期切换：无 → 出勤 → 缺勤 → 加班 → 无</span>'
-    + '<div class="cal-legend"><span><i class="work"></i>出勤</span><span><i class="absent"></i>缺勤</span><span><i class="overtime"></i>加班</span></div>'
+    + '<div class="kv" style="display:block"><span>点击日期切换：无 → 出勤 → 加班 → 缺勤 → 无</span>'
+    + '<div class="cal-legend"><span><i class="work"></i>出勤</span><span><i class="overtime"></i>加班</span><span><i class="absent"></i>缺勤</span></div>'
     + '<div class="cal-grid" id="wage-abs-cal">' + calCells + '</div></div>'
     + '<div style="border-top:1px solid var(--border);margin:12px 0"></div>'
     + '<div class="sub-title">发放记录</div>'
