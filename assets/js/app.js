@@ -1869,6 +1869,20 @@ function closeModal() {
 }
 $('#modal-mask').addEventListener('click', e => { if (e.target.id === 'modal-mask') closeModal(); });
 
+// 弹窗打开时锁定页面滚动，关闭后恢复（含抽屉滑出动画）
+function syncBodyScrollLock() {
+  const locked = ['#modal-mask', '#subcat-mask'].some(sel => {
+    const el = $(sel);
+    return el && !el.classList.contains('hidden');
+  });
+  document.body.classList.toggle('modal-open', locked);
+}
+['#modal-mask', '#subcat-mask'].forEach(sel => {
+  const el = $(sel);
+  if (el) new MutationObserver(syncBodyScrollLock).observe(el, { attributes: true, attributeFilter: ['class'] });
+});
+syncBodyScrollLock();
+
 const handleModalClick = async e => {
   const t = e.target;
   if (t.closest('[data-close]')) { closeModal(); return; }
