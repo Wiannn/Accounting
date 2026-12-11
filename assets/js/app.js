@@ -461,7 +461,7 @@ function renderCustIncomeTable(period) {
     + '<th>客户</th><th style="text-align:right">应收</th><th style="text-align:right">已收</th><th style="text-align:right">现结</th>'
     + '</tr></thead><tbody>';
   const bodyRows = rows.map(r =>
-    '<tr><td>' + esc(custName(r.cid) || '未选客户') + '</td>'
+    '<tr' + (!r.cid ? ' class="clickable" data-unassigned-row="1"' : '') + '><td>' + esc(custName(r.cid) || '未选客户') + '</td>'
     + '<td style="text-align:right">' + fmtInt(r.receivable) + (r.writeOff > 0 ? '<div class="muted">减免 ' + fmtInt(r.writeOff) + '</div>' : '') + '</td>'
     + '<td style="text-align:right" class="pos">' + fmtInt(r.received) + '</td>'
     + '<td style="text-align:right" class="pos">' + fmtInt(r.cash) + '</td></tr>'
@@ -506,8 +506,90 @@ function renderUnpaidByCustomer(period) {
     + '<p class="muted" style="margin-top:12px">口径：' + (period.length === 4 ? '当年' : '当月') + '账期账单中仍未收清的金额；百分比为占待收合计的比例</p>';
 }
 
+// 「未选客户」明细：列出当前周期未归属客户的实际收入与账单，可补选客户
+function unassignedRecords(period) {
+  return {
+    incomes: S.incomes.filter(i => isCashIncome(i) && !i.customerId && (i.date || '').startsWith(period)),
+    bills: S.bills.filter(b => !b.customerId && (b.period || '').startsWith(period))
+  };
+}
+function openUnassignedModal() {
+  const period = custStatsPeriod();
+  const { incomes, bills } = unassignedRecords(period);
+  if (!incomes.length && !bills.length) { toast('当前周期没有未选客户的记录'); return; }
+  const rows = incomes.map(i => ({
+    kind: 'income', id: i.id, date: i.date || '',
+    label: '现结收入 · ' + (i.type || '进仓费'),
+    amount: Number(i.amount) || 0, note: i.note || ''
+  })).concat(bills.map(b => {
+    const st = billState(b);
+    return {
+      kind: 'bill', id: b.id, date: b.period || '',
+      label: '应收账单',
+      amount: Number(b.amount) || 0,
+      note: '已收 ' + fmtInt(paidOf(b.id)) + ' · 待收 ' + fmtInt(st.remaining)
+    };
+  })).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const total = sumMoney(rows.map(r => r.amount));
+  const hasCust = S.customers.length > 0;
+  const picker = hasCust
+    ? '<div class="kv" style="display:block"><span>归入客户</span><select id="unassigned-cust" style="width:100%"><option value="">请选择客户</option>'
+      + S.customers.map(c => '<option value="' + c.id + '">' + esc(c.name) + '</option>').join('') + '</select></div>'
+    : '<p class="muted">还没有客户，请先在「客户管理」新增客户后再归入。</p>';
+  const listRows = rows.map(r =>
+    '<tr><td>' + esc(r.date || '—') + '</td>'
+    + '<td>' + esc(r.label) + (r.note ? '<div class="muted">' + esc(r.note) + '</div>' : '') + '</td>'
+    + '<td style="text-align:right">' + fmtInt(r.amount) + '</td>'
+    + '<td style="text-align:right"><button class="mini-btn unassigned-assign" data-kind="' + r.kind + '" data-rid="' + r.id + '">归入</button></td></tr>'
+  ).join('');
+  $('#modal').innerHTML =
+    '<div class="modal-head"><h2>未选客户 · 明细</h2><button class="modal-x" data-close>&times;</button></div>'
+    + '<p class="muted" style="margin-bottom:10px">' + (period.length === 4 ? period + ' 年' : period) + ' 共 ' + rows.length + ' 笔，合计 ' + fmtInt(total) + '</p>'
+    + picker
+    + (hasCust ? '<button class="primary" id="btn-unassigned-all" style="margin:10px 0 14px">全部归入所选客户</button>' : '')
+    + '<table><thead><tr><th>日期</th><th>项目</th><th style="text-align:right">金额</th><th></th></tr></thead><tbody>' + listRows + '</tbody></table>';
+  $('#modal-mask').classList.remove('hidden');
+}
+async function assignUnassigned(cid, items) {
+  if (!cid) { toast('请先选择客户'); return; }
+  if (!items.length) return;
+  const incMap = new Map();
+  const bills = [];
+  items.forEach(it => {
+    if (it.kind === 'income') {
+      const inc = S.incomes.find(x => x.id === it.id);
+      if (inc) { inc.customerId = cid; incMap.set(inc.id, inc); }
+      return;
+    }
+    const b = S.bills.find(x => x.id === it.id);
+    if (!b) return;
+    b.customerId = cid;
+    bills.push(b);
+    // 账单收款生成的收入同步归属，避免统计遗漏
+    S.incomes.filter(i => i.billId === b.id).forEach(i => { i.customerId = cid; incMap.set(i.id, i); });
+  });
+  const stores = [];
+  if (incMap.size) stores.push('incomes');
+  if (bills.length) stores.push('bills');
+  if (!stores.length) return;
+  await dbAtomicWrite(stores, tx => {
+    incMap.forEach(i => tx.objectStore('incomes').put(i));
+    bills.forEach(b => tx.objectStore('bills').put(b));
+  });
+  await loadState();
+  renderBills();
+  renderUnpaid();
+  renderCustStatsPage();
+  toast('已归入 ' + custName(cid));
+  const left = unassignedRecords(custStatsPeriod());
+  if (left.incomes.length || left.bills.length) openUnassignedModal(); else closeModal();
+}
+
 // 事件绑定
 $('#btn-cust-stats-back').addEventListener('click', exitCustStatsPage);
+$('#cust-stats-body').addEventListener('click', e => {
+  if (e.target.closest('[data-unassigned-row]')) openUnassignedModal();
+});
 $$('[data-cust-stats-mode]').forEach(b => b.addEventListener('click', () => {
   custStatsMode = b.dataset.custStatsMode;
   renderCustStatsPage();
@@ -1790,6 +1872,20 @@ $('#modal-mask').addEventListener('click', e => { if (e.target.id === 'modal-mas
 const handleModalClick = async e => {
   const t = e.target;
   if (t.closest('[data-close]')) { closeModal(); return; }
+
+  if (t.id === 'btn-unassigned-all') {
+    const cid = $('#unassigned-cust').value;
+    if (!cid) { toast('请先选择客户'); return; }
+    const { incomes, bills } = unassignedRecords(custStatsPeriod());
+    await assignUnassigned(cid, incomes.map(i => ({ kind: 'income', id: i.id })).concat(bills.map(b => ({ kind: 'bill', id: b.id }))));
+    return;
+  }
+  if (t.classList.contains('unassigned-assign')) {
+    const cid = $('#unassigned-cust').value;
+    if (!cid) { toast('请先选择客户'); return; }
+    await assignUnassigned(cid, [{ kind: t.dataset.kind, id: t.dataset.rid }]);
+    return;
+  }
 
   if (t.id === 'btn-add-emp') {
     const name = $('#emp-name').value.trim();
