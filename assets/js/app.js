@@ -2544,6 +2544,29 @@ $('#modal').addEventListener('change', e => {
   if (e.target.id === 'wage-period') renderWageGen();
 });
 
+// 发放记录备注：与记一笔工资支出的备注双向同步
+$('#modal').addEventListener('change', async e => {
+  const input = e.target.closest('[data-note-pay]');
+  if (!input) return;
+  const w = S.wages.find(x => x.id === currentWageId);
+  if (!w) return;
+  const pay = (w.payments || []).find(p => p.id === input.dataset.notePay);
+  if (!pay) return;
+  const val = input.value.trim();
+  if (val === (pay.note || '')) return;
+  pay.note = val;
+  const linked = pay.expenseId ? S.expenses.find(x => x.id === pay.expenseId) : null;
+  if (linked) linked.note = val;
+  await dbAtomicWrite(['wages', 'expenses'], tx => {
+    tx.objectStore('wages').put(w);
+    if (linked) tx.objectStore('expenses').put(linked);
+  });
+  await loadState();
+  renderLedger();
+  renderWages();
+  toast('备注已更新');
+});
+
 $('#card-emp-manage').addEventListener('click', openEmpManage);
 $('#card-wage-gen').addEventListener('click', openWageGen);
 $('#btn-wage-sync').addEventListener('click', openWageSyncModal);
@@ -3147,7 +3170,7 @@ function openWageModal(wid) {
   // 发放记录列表
   const payments = (w.payments || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const payListHtml = payments.length
-    ? payments.map(p => '<tr><td>' + esc(p.date) + '</td><td>' + fmtInt(p.amount) + '</td><td>' + esc(p.note || '—') + '</td><td><button class="link-btn danger" data-del-wage-pay="' + p.id + '">删除</button></td></tr>').join('')
+    ? payments.map(p => '<tr><td>' + esc(p.date) + '</td><td>' + fmtInt(p.amount) + '</td><td><input class="wage-note-input" type="text" data-note-pay="' + p.id + '" value="' + esc(p.note || '') + '" placeholder="添加备注"></td><td><button class="link-btn danger" data-del-wage-pay="' + p.id + '">删除</button></td></tr>').join('')
     : '<tr><td colspan="4" class="empty">暂无发放记录</td></tr>';
   const addBtnDisabled = (remain <= 0 && total > 0) ? ' disabled' : '';
   const addBtnText = st === 'paid' ? '工资已全额发放' : (remain > 0 ? '登记发放' : '登记发放');

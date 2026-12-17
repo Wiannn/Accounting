@@ -128,6 +128,10 @@ label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:6
 .hidden{display:none !important}
 .check{flex-direction:row !important;align-items:center;gap:8px}
 body.modal-open{overflow:hidden}
+.wage-note-input{width:100%;min-width:90px;border:1px solid transparent;background:transparent;padding:4px 6px;border-radius:var(--radius-s);font-size:13px;color:var(--text)}
+.wage-note-input:hover{border-color:var(--border);background:#fff}
+.wage-note-input:focus{outline:none;border-color:var(--primary);background:#fff}
+.wage-note-input::placeholder{color:var(--muted)}
 #modal-mask{position:fixed;inset:0;background:rgba(22,22,26,.6);display:flex;align-items:center;justify-content:center;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px));z-index:50;overflow:auto}
 #subcat-mask{position:fixed;inset:0;background:rgba(22,22,26,.6);display:flex;align-items:center;justify-content:center;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px));z-index:70;overflow:auto}
 #subcat-modal{background:#fff;border-radius:var(--radius-l);padding:20px 22px;width:100%;max-width:360px;box-shadow:var(--shadow-elevated)}
