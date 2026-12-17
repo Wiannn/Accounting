@@ -77,6 +77,61 @@ function ensureWageForExpense(exp, wages) {
   wages.push(w);
   return w;
 }
+// 历史工资支出：未计入任何工资单的，按员工+月份汇总，供手动同步
+function pendingWageSyncItems() {
+  const map = new Map();
+  S.expenses.forEach(e => {
+    if (e.category !== '工资' || !e.employeeId || e.status === 'pending' || e.wageId) return;
+    if (!S.employees.some(x => x.id === e.employeeId)) return;
+    if (linkedWagePayment(S.wages, e.id)) return;
+    const period = e.wagePeriod || (e.date || '').slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(period)) return;
+    const key = e.employeeId + '|' + period;
+    const it = map.get(key) || { employeeId: e.employeeId, period: period, amount: 0, expenses: [] };
+    it.amount = addMoney(it.amount, e.amount);
+    it.expenses.push(e);
+    map.set(key, it);
+  });
+  return Array.from(map.values()).sort((a, b) => b.period.localeCompare(a.period));
+}
+function openWageSyncModal() {
+  const items = pendingWageSyncItems();
+  if (!items.length) { toast('没有需要同步的工资支出'); return; }
+  const total = sumMoney(items.map(it => it.amount));
+  const rows = items.map(it =>
+    '<tr><td>' + esc(empName(it.employeeId)) + '</td><td>' + esc(it.period) + '</td>'
+    + '<td>' + it.expenses.length + ' 笔</td><td style="text-align:right">' + fmtInt(it.amount) + '</td></tr>'
+  ).join('');
+  $('#modal').innerHTML =
+    '<div class="modal-head"><h2>同步工资支出</h2><button class="modal-x" data-close>&times;</button></div>'
+    + '<p class="muted" style="margin-bottom:10px">共 ' + items.length + ' 个月、合计 ' + fmtInt(total) + '。确认后自动生成对应工资单（应发待补）并计入发放。</p>'
+    + '<p class="muted" style="margin:-4px 0 10px">若这些支出已在工资明细里登记过发放，请勿重复同步。</p>'
+    + '<table><thead><tr><th>员工</th><th>月份</th><th>笔数</th><th style="text-align:right">合计</th></tr></thead><tbody>' + rows + '</tbody></table>'
+    + '<div class="modal-foot"><button class="ghost" data-close>取消</button><button class="primary" id="btn-wage-sync-run">生成 ' + items.length + ' 张工资单</button></div>';
+  $('#modal-mask').classList.remove('hidden');
+}
+async function syncWageExpenses(items) {
+  const wages = [];
+  items.forEach(it => {
+    let w = S.wages.find(x => x.employeeId === it.employeeId && x.period === it.period);
+    if (!w) {
+      w = { id: uid(), employeeId: it.employeeId, period: it.period, amount: 0, absence: 0, absenceDates: [], paidDate: null, payments: [], createdAt: Date.now() };
+      S.wages.push(w);
+    }
+    w.payments = w.payments || [];
+    it.expenses.forEach(e => {
+      e.wagePeriod = it.period;
+      w.payments.push({ id: uid(), amount: Number(e.amount) || 0, date: e.date || '', note: e.note || '', expenseId: e.id });
+    });
+    refreshWagePaidDate(w);
+    wages.push(w);
+  });
+  await dbAtomicWrite(['wages', 'expenses'], tx => {
+    wages.forEach(w => tx.objectStore('wages').put(w));
+    items.forEach(it => it.expenses.forEach(e => tx.objectStore('expenses').put(e)));
+  });
+  await loadState();
+}
 
 function toast(msg) {
   const t = $('#toast');
@@ -2234,6 +2289,15 @@ const handleModalClick = async e => {
     toast(val > 0 ? '工资金额已更新' : '工资金额已清空');
     return;
   }
+  if (t.id === 'btn-wage-sync-run') {
+    const items = pendingWageSyncItems();
+    if (!items.length) { closeModal(); toast('没有需要同步的工资支出'); return; }
+    await syncWageExpenses(items);
+    closeModal();
+    renderWages();
+    toast('已同步 ' + items.length + ' 个月工资');
+    return;
+  }
   if (t.id === 'btn-wage-link-exp') {
     const w = S.wages.find(x => x.id === currentWageId);
     if (!w) return;
@@ -2482,6 +2546,7 @@ $('#modal').addEventListener('change', e => {
 
 $('#card-emp-manage').addEventListener('click', openEmpManage);
 $('#card-wage-gen').addEventListener('click', openWageGen);
+$('#btn-wage-sync').addEventListener('click', openWageSyncModal);
 
 /* ---------- 客户 ---------- */
 // 客户管理：只显示名称与编辑、删除
