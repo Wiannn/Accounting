@@ -68,6 +68,15 @@ function unlinkedWageExpenses(w) {
     && (x.wagePeriod ? x.wagePeriod === w.period : (x.date || '').slice(0, 7) === w.period)
     && !linkedWagePayment(S.wages, x.id));
 }
+// 记一笔的工资支出找不到对应工资单时，自动补建一张（应发金额待补）
+function ensureWageForExpense(exp, wages) {
+  if (exp.category !== '工资' || !exp.employeeId || !exp.wagePeriod || exp.status === 'pending') return null;
+  const exist = wages.find(w => w.employeeId === exp.employeeId && w.period === exp.wagePeriod);
+  if (exist) return exist;
+  const w = { id: uid(), employeeId: exp.employeeId, period: exp.wagePeriod, amount: 0, absence: 0, absenceDates: [], paidDate: null, payments: [], createdAt: Date.now() };
+  wages.push(w);
+  return w;
+}
 
 function toast(msg) {
   const t = $('#toast');
@@ -1652,7 +1661,9 @@ async function saveTx() {
   const employeeId = group === '工资' ? ($('#tx-employee').value || null) : null;
   const wagePeriod = group === '工资' ? (($('#tx-wage-period') && $('#tx-wage-period').value) || (date || '').slice(0, 7)) : null;
   const expense = { id: newId, date: date, category: group, sub: sub, amount: amount, note: note, driverId: driverId, employeeId: employeeId, wagePeriod: wagePeriod, status: null, pendingKind: null, createdAt: Date.now() };
+  const newWage = ensureWageForExpense(expense, S.wages);
   const touched = applyExpenseToWages(expense, S.wages);
+  if (newWage && !touched.includes(newWage)) touched.push(newWage);
   await dbAtomicWrite(['expenses', 'meta', 'wages'], tx => {
     tx.objectStore('expenses').put(expense);
     tx.objectStore('meta').put({ id: 'lastTx', value: { group: group, category: sub, date: date } });
@@ -1662,8 +1673,7 @@ async function saveTx() {
   closeModal();
   revealLedgerRecord('expenses', newId, date);
   if (group === '工资' && employeeId && wagePeriod) {
-    const hasWage = S.wages.some(w => w.employeeId === employeeId && w.period === wagePeriod);
-    toast(hasWage ? '已保存，并计入 ' + wagePeriod + ' 工资发放' : '已保存；该员工 ' + wagePeriod + ' 还没有工资单，未计入工资发放');
+    toast(newWage ? '已保存，并生成 ' + wagePeriod + ' 工资单（应发待补）' : '已保存，并计入 ' + wagePeriod + ' 工资发放');
   } else {
     toast('已保存');
   }
@@ -2337,7 +2347,9 @@ const handleModalClick = async e => {
     const wpEl = $('#le-wage-period');
     if (wpEl) rec.wagePeriod = wpEl.value || null;
     if (store === 'expenses') {
+      const newWage = ensureWageForExpense(rec, S.wages);
       const touched = applyExpenseToWages(rec, S.wages);
+      if (newWage && !touched.includes(newWage)) touched.push(newWage);
       await dbAtomicWrite(['expenses', 'wages'], tx => {
         tx.objectStore('expenses').put(rec);
         touched.forEach(w => tx.objectStore('wages').put(w));
@@ -2363,7 +2375,9 @@ const handleModalClick = async e => {
     rec.date = date;
     rec.status = null;
     rec.pendingKind = null;
+    const newWage = ensureWageForExpense(rec, S.wages);
     const touched = applyExpenseToWages(rec, S.wages);
+    if (newWage && !touched.includes(newWage)) touched.push(newWage);
     await dbAtomicWrite(['expenses', 'wages'], tx => {
       tx.objectStore('expenses').put(rec);
       touched.forEach(w => tx.objectStore('wages').put(w));
@@ -2926,13 +2940,14 @@ function renderWageList() {
       sumMoney(pendingWs.map(w => wagePaid(w)))
     ));
     const open = wageOpenEmp === e2.id;
+    const noDue = pendingWs.filter(w => (Number(w.amount) || 0) <= 0).length;
     const monthsHtml = pendingWs.map(w => {
       const due = Number(w.amount) || 0;
       const paid = wagePaid(w);
       const left = Math.max(0, subtractMoney(due, paid));
       return '<tr class="clickable" data-wage="' + w.id + '"><td>' + esc(w.period) + '</td>'
         + '<td>' + (due > 0 ? fmtInt(due) : '<span class="muted">未设定</span>') + '</td>'
-        + '<td>' + fmtInt(paid) + '</td><td>' + fmtInt(left) + '</td>'
+        + '<td>' + fmtInt(paid) + '</td><td>' + (due > 0 ? fmtInt(left) : '<span class="muted">—</span>') + '</td>'
         + '<td>' + wageBadge(wageStatus(w)) + '</td></tr>';
     }).join('') || '<tr><td colspan="5" class="empty">暂无待发工资</td></tr>';
     return '<div class="wage-emp' + (open ? ' open' : '') + '">'
@@ -2943,7 +2958,7 @@ function renderWageList() {
       + (e2.active ? '' : ' <span class="badge badge-gray">离职</span>')
       + ' <span class="wage-caret">' + (open ? '▾' : '▸') + '</span></div>'
       + '<div class="ic-sub">' + (pendingWs.length
-        ? '待发 ' + pendingWs.length + ' 个月 · 待发合计 ' + fmtInt(pendingLeft)
+        ? '待发 ' + pendingWs.length + ' 个月 · 待发合计 ' + fmtInt(pendingLeft) + (noDue ? ' · ' + noDue + ' 个月待补应发' : '')
         : '工资已全部发放') + '</div>'
       + '</div>'
       + '</div>'
