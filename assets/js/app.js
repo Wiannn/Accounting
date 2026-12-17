@@ -59,7 +59,16 @@ function applyExpenseToWages(exp, wages) {
     if (!touched.includes(target)) touched.push(target);
   }
   touched.forEach(refreshWagePaidDate);
-  return touched;
+  // 发放移走后只剩「应发未设定」的自动工资单，直接删除，避免员工页残留旧月份
+  const removed = [];
+  for (let i = wages.length - 1; i >= 0; i--) {
+    const w = wages[i];
+    if (touched.includes(w) && (Number(w.amount) || 0) <= 0 && !(w.payments || []).length) {
+      wages.splice(i, 1);
+      removed.push(w);
+    }
+  }
+  return { touched: touched.filter(w => !removed.includes(w)), removed };
 }
 // 某张工资单所在月份、尚未计入发放的工资支出
 function unlinkedWageExpenses(w) {
@@ -289,6 +298,14 @@ async function loadState() {
   meta.forEach(r => { m[r.id] = r.value; });
   S.settings = Object.assign({}, DEFAULTS, m);
   S.settings.catGroups = Object.assign({}, DEFAULTS.catGroups, S.settings.catGroups || {});
+  // 一次性清理：应发未设定且没有任何发放记录的空工资单（自动补建后未使用的残留）
+  if (!S.settings.emptyWageCleaned) {
+    const empties = S.wages.filter(w => (Number(w.amount) || 0) <= 0 && !(w.payments || []).length);
+    for (const w of empties) await dbDel('wages', w.id);
+    if (empties.length) S.wages = S.wages.filter(w => !empties.includes(w));
+    S.settings.emptyWageCleaned = true;
+    await saveSetting('emptyWageCleaned', true);
+  }
 }
 const saveSetting = (key, value) => dbPut('meta', { id: key, value: value });
 
@@ -1717,12 +1734,13 @@ async function saveTx() {
   const wagePeriod = group === '工资' ? (($('#tx-wage-period') && $('#tx-wage-period').value) || (date || '').slice(0, 7)) : null;
   const expense = { id: newId, date: date, category: group, sub: sub, amount: amount, note: note, driverId: driverId, employeeId: employeeId, wagePeriod: wagePeriod, status: null, pendingKind: null, createdAt: Date.now() };
   const newWage = ensureWageForExpense(expense, S.wages);
-  const touched = applyExpenseToWages(expense, S.wages);
+  const { touched, removed } = applyExpenseToWages(expense, S.wages);
   if (newWage && !touched.includes(newWage)) touched.push(newWage);
   await dbAtomicWrite(['expenses', 'meta', 'wages'], tx => {
     tx.objectStore('expenses').put(expense);
     tx.objectStore('meta').put({ id: 'lastTx', value: { group: group, category: sub, date: date } });
     touched.forEach(w => tx.objectStore('wages').put(w));
+    removed.forEach(w => tx.objectStore('wages').delete(w.id));
   });
   await loadState();
   closeModal();
@@ -2365,12 +2383,13 @@ const handleModalClick = async e => {
       || (x.wageId === w.id && (x.paymentId === pid || (!x.paymentId && !x.expenseId && x.amount == pay.amount))));
     w.payments = (w.payments || []).filter(p => p.id !== pid);
     refreshWagePaidDate(w);
+    const emptyWage = (Number(w.amount) || 0) <= 0 && !w.payments.length;
     await dbAtomicWrite(['expenses', 'wages'], tx => {
       for (const ex of oldEx) tx.objectStore('expenses').delete(ex.id);
-      tx.objectStore('wages').put(w);
+      if (emptyWage) tx.objectStore('wages').delete(w.id); else tx.objectStore('wages').put(w);
     });
     await loadState();
-    openWageModal(currentWageId);
+    if (emptyWage) closeModal(); else openWageModal(currentWageId);
     renderWages();
     return;
   }
@@ -2412,11 +2431,12 @@ const handleModalClick = async e => {
     if (wpEl) rec.wagePeriod = wpEl.value || null;
     if (store === 'expenses') {
       const newWage = ensureWageForExpense(rec, S.wages);
-      const touched = applyExpenseToWages(rec, S.wages);
+      const { touched, removed } = applyExpenseToWages(rec, S.wages);
       if (newWage && !touched.includes(newWage)) touched.push(newWage);
       await dbAtomicWrite(['expenses', 'wages'], tx => {
         tx.objectStore('expenses').put(rec);
         touched.forEach(w => tx.objectStore('wages').put(w));
+        removed.forEach(w => tx.objectStore('wages').delete(w.id));
       });
     } else {
       await dbPut(store, rec);
@@ -2440,11 +2460,12 @@ const handleModalClick = async e => {
     rec.status = null;
     rec.pendingKind = null;
     const newWage = ensureWageForExpense(rec, S.wages);
-    const touched = applyExpenseToWages(rec, S.wages);
+    const { touched, removed } = applyExpenseToWages(rec, S.wages);
     if (newWage && !touched.includes(newWage)) touched.push(newWage);
     await dbAtomicWrite(['expenses', 'wages'], tx => {
       tx.objectStore('expenses').put(rec);
       touched.forEach(w => tx.objectStore('wages').put(w));
+      removed.forEach(w => tx.objectStore('wages').delete(w.id));
     });
     await loadState();
     closeModal();
