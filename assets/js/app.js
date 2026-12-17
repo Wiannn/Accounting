@@ -30,6 +30,45 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const daysBetween = (from, to) => Math.floor((new Date(to) - new Date(from)) / 86400000);
 const stBadge = k => k === 'settled' ? 'ok' : k === 'partial' ? 'info' : 'warn';
 
+// 工资支出与工资单发放互相同步：以 payment.expenseId 关联
+function refreshWagePaidDate(w) {
+  const sorted = (w.payments || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  w.paidDate = sorted.length ? sorted[0].date : null;
+}
+function linkedWagePayment(wages, expenseId) {
+  for (const w of wages || []) {
+    const p = (w.payments || []).find(x => x.expenseId === expenseId);
+    if (p) return { wage: w, payment: p };
+  }
+  return null;
+}
+// 按支出重算关联工资单的发放记录，返回需要写库的工资单
+function applyExpenseToWages(exp, wages) {
+  const touched = [];
+  (wages || []).forEach(w => {
+    const pays = w.payments || [];
+    const kept = pays.filter(p => p.expenseId !== exp.id);
+    if (kept.length !== pays.length) { w.payments = kept; touched.push(w); }
+  });
+  const target = (exp.category === '工资' && exp.employeeId && exp.wagePeriod && exp.status !== 'pending' && !exp.wageId)
+    ? (wages || []).find(w => w.employeeId === exp.employeeId && w.period === exp.wagePeriod)
+    : null;
+  if (target) {
+    target.payments = (target.payments || []).filter(p => p.expenseId !== exp.id);
+    target.payments.push({ id: uid(), amount: Number(exp.amount) || 0, date: exp.date || '', note: exp.note || '', expenseId: exp.id });
+    if (!touched.includes(target)) touched.push(target);
+  }
+  touched.forEach(refreshWagePaidDate);
+  return touched;
+}
+// 某张工资单所在月份、尚未计入发放的工资支出
+function unlinkedWageExpenses(w) {
+  return S.expenses.filter(x => x.category === '工资' && !x.wageId && x.status !== 'pending'
+    && x.employeeId === w.employeeId
+    && (x.wagePeriod ? x.wagePeriod === w.period : (x.date || '').slice(0, 7) === w.period)
+    && !linkedWagePayment(S.wages, x.id));
+}
+
 function toast(msg) {
   const t = $('#toast');
   t.textContent = msg;
@@ -1179,6 +1218,18 @@ function renderTxSubs() {
     }
   }
   if (amountEl) amountEl.value = keptAmount;
+  // 工资支出可指定归属的工资月份，默认取记账日期所在月
+  const wageWrap = $('#wrap-tx-wage-period');
+  if (wageWrap) {
+    wageWrap.classList.toggle('hidden', g !== '工资');
+    if (g === '工资') {
+      const wp = $('#tx-wage-period');
+      if (wp && !wp.value) {
+        const dv = $('#tx-date') && $('#tx-date').value;
+        wp.value = dv ? dv.slice(0, 7) : monthStr();
+      }
+    }
+  }
 }
 
 function empOptions(selected) {
@@ -1308,6 +1359,7 @@ function setTxTab(t) {
   $('#wrap-subcategory').classList.toggle('hidden', !needSub);
   $('#wrap-tx-driver').classList.toggle('hidden', inc || g !== '车队');
   $('#wrap-tx-employee').classList.toggle('hidden', inc || g !== '工资');
+  $('#wrap-tx-wage-period').classList.toggle('hidden', inc || g !== '工资');
   $('#wrap-inc-customer').classList.toggle('hidden', !inc);
   $('#wrap-inc-type').classList.toggle('hidden', !inc);
   if (inc) renderIncTypes();
@@ -1559,15 +1611,23 @@ async function saveTx() {
   const newId = uid();
   const driverId = group === '车队' ? ($('#tx-driver').value || null) : null;
   const employeeId = group === '工资' ? ($('#tx-employee').value || null) : null;
-  const expense = { id: newId, date: date, category: group, sub: sub, amount: amount, note: note, driverId: driverId, employeeId: employeeId, status: null, pendingKind: null, createdAt: Date.now() };
-  await dbAtomicWrite(['expenses', 'meta'], tx => {
+  const wagePeriod = group === '工资' ? (($('#tx-wage-period') && $('#tx-wage-period').value) || (date || '').slice(0, 7)) : null;
+  const expense = { id: newId, date: date, category: group, sub: sub, amount: amount, note: note, driverId: driverId, employeeId: employeeId, wagePeriod: wagePeriod, status: null, pendingKind: null, createdAt: Date.now() };
+  const touched = applyExpenseToWages(expense, S.wages);
+  await dbAtomicWrite(['expenses', 'meta', 'wages'], tx => {
     tx.objectStore('expenses').put(expense);
     tx.objectStore('meta').put({ id: 'lastTx', value: { group: group, category: sub, date: date } });
+    touched.forEach(w => tx.objectStore('wages').put(w));
   });
   await loadState();
   closeModal();
   revealLedgerRecord('expenses', newId, date);
-  toast('已保存');
+  if (group === '工资' && employeeId && wagePeriod) {
+    const hasWage = S.wages.some(w => w.employeeId === employeeId && w.period === wagePeriod);
+    toast(hasWage ? '已保存，并计入 ' + wagePeriod + ' 工资发放' : '已保存；该员工 ' + wagePeriod + ' 还没有工资单，未计入工资发放');
+  } else {
+    toast('已保存');
+  }
 }
 
 let currentLedgerId = null;
@@ -1604,6 +1664,7 @@ $('#ledger-list').addEventListener('click', e => {
         + '<label>备注 <input type="text" id="le-note" value="' + esc(rec.note || '') + '"></label>'
         + (rec.category === '车队' ? '<label>司机 <select id="le-driver">' + driverOptions(rec.driverId) + '</select></label>' : '')
         + (rec.category === '工资' ? '<label>员工 <select id="le-employee">' + empOptions(rec.employeeId) + '</select></label>' : '')
+        + (rec.category === '工资' ? '<label>工资月份 <input type="month" id="le-wage-period" value="' + esc(rec.wagePeriod || (rec.date || '').slice(0, 7)) + '"></label>' : '')
         + '</div>'
       : '<div class="form-grid" style="margin-top:12px;margin-bottom:0">'
         + '<label>日期 <input type="date" id="le-date" value="' + (rec.date || '') + '"></label>'
@@ -1611,6 +1672,7 @@ $('#ledger-list').addEventListener('click', e => {
         + '<label class="span2">备注 <input type="text" id="le-note" value="' + esc(rec.note || '') + '"></label>'
         + (rec.category === '车队' ? '<label class="span2">司机 <select id="le-driver">' + driverOptions(rec.driverId) + '</select></label>' : '')
         + (rec.category === '工资' ? '<label class="span2">员工 <select id="le-employee">' + empOptions(rec.employeeId) + '</select></label>' : '')
+        + (rec.category === '工资' ? '<label class="span2">工资月份 <input type="month" id="le-wage-period" value="' + esc(rec.wagePeriod || (rec.date || '').slice(0, 7)) + '"></label>' : '')
         + '</div>')
     + '<button class="primary" id="btn-ledger-save" style="margin-top:12px">保存修改</button>'
     + (pending
@@ -2123,6 +2185,29 @@ const handleModalClick = async e => {
     toast(val > 0 ? '工资金额已更新' : '工资金额已清空');
     return;
   }
+  if (t.id === 'btn-wage-link-exp') {
+    const w = S.wages.find(x => x.id === currentWageId);
+    if (!w) return;
+    const list = unlinkedWageExpenses(w);
+    if (!list.length) { toast('没有需要计入的工资支出'); return; }
+    const sum = sumMoney(list.map(x => x.amount));
+    if (!confirm('将把这 ' + list.length + ' 笔工资支出（合计 ' + fmtInt(sum) + '）计入发放，确定吗？')) return;
+    w.payments = w.payments || [];
+    list.forEach(x => {
+      w.payments.push({ id: uid(), amount: Number(x.amount) || 0, date: x.date || '', note: x.note || '', expenseId: x.id });
+      x.wagePeriod = w.period;
+    });
+    refreshWagePaidDate(w);
+    await dbAtomicWrite(['wages', 'expenses'], tx => {
+      tx.objectStore('wages').put(w);
+      list.forEach(x => tx.objectStore('expenses').put(x));
+    });
+    await loadState();
+    openWageModal(currentWageId);
+    renderWages();
+    toast('已计入 ' + list.length + ' 笔工资支出');
+    return;
+  }
   if (t.id === 'btn-wage-pay-add') {
     const w = S.wages.find(x => x.id === currentWageId);
     if (!w) return;
@@ -2138,14 +2223,20 @@ const handleModalClick = async e => {
     if (amt > remain) { if (!confirm('本次发放金额（' + fmtInt(amt) + '）超过剩余待发（' + fmtInt(remain) + '），确定吗？')) return; }
     w.payments = w.payments || [];
     const pid = uid();
-    w.payments.push({ id: pid, amount: amt, date: date, note: note });
+    const expenseId = uid();
+    w.payments.push({ id: pid, amount: amt, date: date, note: note, expenseId: expenseId });
     w.paidDate = date;
-    await dbPut('wages', w);
+    // 发放同时生成一笔工资支出，记一笔里可见
+    const expense = { id: expenseId, date: date, category: '工资', sub: '', amount: amt, note: note, driverId: null, employeeId: w.employeeId, wagePeriod: w.period, status: null, pendingKind: null, createdAt: Date.now() };
+    await dbAtomicWrite(['wages', 'expenses'], tx => {
+      tx.objectStore('wages').put(w);
+      tx.objectStore('expenses').put(expense);
+    });
     await loadState();
     openWageModal(currentWageId);
     renderWages();
     const stAfter = wageStatus(w);
-    toast(stAfter === 'paid' ? '已全额发放' : '登记发放成功（累计 ' + fmtInt(wagePaid(w)) + '）');
+    toast((stAfter === 'paid' ? '已全额发放' : '登记发放成功（累计 ' + fmtInt(wagePaid(w)) + '）') + '，已同步记一笔支出');
     return;
   }
   if (t.dataset.delWagePay) {
@@ -2155,16 +2246,12 @@ const handleModalClick = async e => {
     const pid = t.dataset.delWagePay;
     const pay = (w.payments || []).find(p => p.id === pid);
     if (!pay) return;
-    if (!confirm('删除这条发放记录？')) return;
-    // 清理历史上（改版前）登记发放时自动生成的 expense，新数据不会再产生 expense
-    const oldEx = S.expenses.filter(x => x.wageId === w.id && (x.paymentId === pid || (!x.paymentId && x.amount == pay.amount)));
+    if (!confirm('删除这条发放记录？对应的工资支出也会一并删除。')) return;
+    // 删除关联支出；同时清理历史上（改版前）登记发放时自动生成的 expense
+    const oldEx = S.expenses.filter(x => (pay.expenseId && x.id === pay.expenseId)
+      || (x.wageId === w.id && (x.paymentId === pid || (!x.paymentId && !x.expenseId && x.amount == pay.amount))));
     w.payments = (w.payments || []).filter(p => p.id !== pid);
-    if (w.payments.length) {
-      w.payments.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-      w.paidDate = w.payments[0].date;
-    } else {
-      w.paidDate = null;
-    }
+    refreshWagePaidDate(w);
     await dbAtomicWrite(['expenses', 'wages'], tx => {
       for (const ex of oldEx) tx.objectStore('expenses').delete(ex.id);
       tx.objectStore('wages').put(w);
@@ -2178,10 +2265,10 @@ const handleModalClick = async e => {
     const w = S.wages.find(x => x.id === currentWageId);
     if (!w) return;
     const hasPay = (w.payments || []).length > 0;
-    if (!confirm('删除这张工资单？' + (hasPay ? '所有发放记录将一并清除。' : ''))) return;
-    // 清理历史 expense，新版工资单不再自动生成
+    if (!confirm('删除这张工资单？' + (hasPay ? '所有发放记录及对应工资支出将一并清除。' : ''))) return;
+    const expIds = new Set((w.payments || []).map(p => p.expenseId).filter(Boolean));
     await dbAtomicWrite(['expenses', 'wages'], tx => {
-      for (const ex of S.expenses.filter(x => x.wageId === w.id)) tx.objectStore('expenses').delete(ex.id);
+      for (const ex of S.expenses.filter(x => x.wageId === w.id || expIds.has(x.id))) tx.objectStore('expenses').delete(ex.id);
       tx.objectStore('wages').delete(w.id);
     });
     await loadState();
@@ -2208,11 +2295,21 @@ const handleModalClick = async e => {
     if (drvEl) rec.driverId = drvEl.value || null;
     const empEl = $('#le-employee');
     if (empEl) rec.employeeId = empEl.value || null;
-    await dbPut(store, rec);
+    const wpEl = $('#le-wage-period');
+    if (wpEl) rec.wagePeriod = wpEl.value || null;
+    if (store === 'expenses') {
+      const touched = applyExpenseToWages(rec, S.wages);
+      await dbAtomicWrite(['expenses', 'wages'], tx => {
+        tx.objectStore('expenses').put(rec);
+        touched.forEach(w => tx.objectStore('wages').put(w));
+      });
+    } else {
+      await dbPut(store, rec);
+    }
     await loadState();
     closeModal();
     currentLedgerId = null;
-    renderLedger(); renderBills(); renderUnpaid();
+    renderLedger(); renderBills(); renderUnpaid(); renderWages();
     toast('已保存修改');
     return;
   }
@@ -2227,19 +2324,35 @@ const handleModalClick = async e => {
     rec.date = date;
     rec.status = null;
     rec.pendingKind = null;
-    await dbPut('expenses', rec);
+    const touched = applyExpenseToWages(rec, S.wages);
+    await dbAtomicWrite(['expenses', 'wages'], tx => {
+      tx.objectStore('expenses').put(rec);
+      touched.forEach(w => tx.objectStore('wages').put(w));
+    });
     await loadState();
     closeModal();
     currentLedgerId = null;
-    renderLedger();
+    renderLedger(); renderWages();
     toast(wasPayable ? '付款已登记，计入 ' + date + ' 支出' : '已确认报销，计入 ' + date + ' 支出');
     return;
   }
   if (t.id === 'btn-ledger-del') {
     if (!currentLedgerId) return;
     if (!confirm('删除这条记录？')) return;
-    await dbDel(currentLedgerId.store, currentLedgerId.id);
-    await loadState();
+    const linked = currentLedgerId.store === 'expenses' ? linkedWagePayment(S.wages, currentLedgerId.id) : null;
+    if (linked) {
+      linked.wage.payments = (linked.wage.payments || []).filter(p => p.expenseId !== currentLedgerId.id);
+      refreshWagePaidDate(linked.wage);
+      await dbAtomicWrite(['expenses', 'wages'], tx => {
+        tx.objectStore('expenses').delete(currentLedgerId.id);
+        tx.objectStore('wages').put(linked.wage);
+      });
+      await loadState();
+      renderWages();
+    } else {
+      await dbDel(currentLedgerId.store, currentLedgerId.id);
+      await loadState();
+    }
     closeModal();
     currentLedgerId = null;
     renderLedger();
@@ -2891,6 +3004,8 @@ function openWageModal(wid) {
   const daysInMonth = new Date(y, m, 0).getDate();
   const absSet = new Set(w.absenceDates || []);
   const att = w.attendance || {};
+  const unlinkedExp = unlinkedWageExpenses(w);
+  const unlinkedSum = sumMoney(unlinkedExp.map(x => x.amount));
   const workDays = Object.values(att).filter(v => v === 'work').length;
   const otDays = Object.values(att).filter(v => v === 'overtime').length;
   const weekNames = ['日', '一', '二', '三', '四', '五', '六'];
@@ -2933,6 +3048,9 @@ function openWageModal(wid) {
     + '<div class="kv"><span>工资金额</span><input type="number" id="wage-amount-edit" value="' + w.amount + '" min="0" step="1" style="width:120px"> <button class="ghost small" id="btn-wage-amount-save">保存</button></div>'
     + '<div class="kv"><span>状态</span><b>' + stBadge + '</b></div>'
     + remainderHint
+    + (unlinkedExp.length
+      ? '<div class="kv" style="display:block"><span>发现 ' + unlinkedExp.length + ' 笔工资支出未计入发放（合计 ' + fmtInt(unlinkedSum) + '）<button class="link-btn" id="btn-wage-link-exp">计入发放</button></span></div>'
+      : '')
     + '<div class="kv"><span>打卡统计</span><b>出勤 ' + workDays + ' 天 · 缺勤 ' + absSet.size + ' 天 · 加班 ' + otDays + ' 天</b></div>'
     + '<div class="kv" style="display:block"><span>点击日期切换：无 → 出勤 → 加班 → 缺勤 → 无</span>'
     + '<div class="cal-legend"><span><i class="work"></i>出勤</span><span><i class="overtime"></i>加班</span><span><i class="absent"></i>缺勤</span></div>'
