@@ -1915,6 +1915,29 @@ const handleModalClick = async e => {
     toast('员工已添加');
     return;
   }
+  if (t.dataset.editEmp) {
+    openEmpEdit(t.dataset.editEmp);
+    return;
+  }
+  if (t.id === 'btn-save-emp') {
+    const emp = S.employees.find(x => x.id === currentEmpEditId);
+    if (!emp) return;
+    const name = $('#emp-edit-name').value.trim();
+    const role = $('#emp-edit-role').value;
+    if (!name) { toast('请输入员工姓名'); return; }
+    if (!role) { toast('请选择职位'); return; }
+    if (S.employees.some(e2 => e2.name === name && e2.id !== emp.id)) { toast('员工已存在'); return; }
+    emp.name = name;
+    emp.role = role;
+    await dbPut('employees', emp);
+    await loadState();
+    closeModal();
+    currentEmpEditId = null;
+    renderEmpList();
+    renderWageList();
+    toast('员工已更新');
+    return;
+  }
   if (t.dataset.toggleEmp) {
     const emp = S.employees.find(x => x.id === t.dataset.toggleEmp);
     if (!emp) return;
@@ -2630,6 +2653,7 @@ function renderEmpList() {
     + '</div>'
     + '<div class="ic-act">'
     + (e2.active ? '<span class="badge badge-ok">在职</span>' : '')
+    + '<button class="link-btn" data-edit-emp="' + e2.id + '">编辑</button>'
     + '<button class="link-btn" data-toggle-emp="' + e2.id + '">' + (e2.active ? '离职' : '恢复') + '</button>'
     + '<button class="link-btn danger" data-del-emp="' + e2.id + '">删除</button>'
     + '</div></div>'
@@ -2646,6 +2670,28 @@ function openEmpManage() {
   renderEmpList();
   const nameInput = $('#emp-name');
   if (nameInput) nameInput.value = '';
+}
+
+let currentEmpEditId = null;
+function openEmpEdit(empId) {
+  const emp = S.employees.find(x => x.id === empId);
+  if (!emp) return;
+  currentEmpEditId = empId;
+  const roles = ROLE_ORDER.slice();
+  if (emp.role && !roles.includes(emp.role)) roles.push(emp.role);
+  $('#modal').innerHTML =
+    '<div class="modal-head"><h2>编辑员工</h2><button class="modal-x" data-close>&times;</button></div>'
+    + '<div class="form-grid">'
+    + '<label>姓名 <input type="text" id="emp-edit-name" value="' + esc(emp.name) + '"></label>'
+    + '<label>职位 <select id="emp-edit-role">'
+    + '<option value="">请选择</option>'
+    + roles.map(r => '<option' + (r === emp.role ? ' selected' : '') + '>' + esc(r) + '</option>').join('')
+    + '</select></label>'
+    + '</div>'
+    + '<button class="primary block" id="btn-save-emp">保存修改</button>';
+  $('#modal-mask').classList.remove('hidden');
+  const nameInput = $('#emp-edit-name');
+  if (nameInput) nameInput.focus();
 }
 
 function openWageGen() {
