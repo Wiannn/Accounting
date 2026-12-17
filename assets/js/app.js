@@ -3193,20 +3193,20 @@ function openWageModal(wid) {
   const payListHtml = payments.length
     ? payments.map(p => '<tr><td>' + esc(p.date) + '</td><td>' + fmtInt(p.amount) + '</td><td><input class="wage-note-input" type="text" data-note-pay="' + p.id + '" value="' + esc(p.note || '') + '" placeholder="添加备注"></td><td><button class="link-btn danger" data-del-wage-pay="' + p.id + '">删除</button></td></tr>').join('')
     : '<tr><td colspan="4" class="empty">暂无发放记录</td></tr>';
-  const addBtnDisabled = (remain <= 0 && total > 0) ? ' disabled' : '';
-  const addBtnText = st === 'paid' ? '工资已全额发放' : (remain > 0 ? '登记发放' : '登记发放');
   const remainderHint = st === 'paid'
     ? '<div class="kv"><span>已全额发放</span><b>' + fmtInt(paid) + '</b></div>'
     : '<div class="kv"><span>已发放</span><b>' + fmtInt(paid) + '</b></div>'
       + (total > 0 ? '<div class="kv"><span>剩余待发</span><b>' + fmtInt(remain) + '</b></div>' : '');
   const addPayHtml = (total <= 0)
     ? '<p class="muted" style="font-size:12px">先补全工资金额后再登记发放。</p>'
-    : '<div class="form-grid" style="margin-top:10px">'
-      + '<label>发放金额 <input type="number" id="wage-pay-amount" min="0" step="1" inputmode="numeric" value="' + (remain > 0 ? remain : '') + '" placeholder="留空等于剩余待发"></label>'
-      + '<label>发放日期 <input type="date" id="wage-pay-date" value="' + todayStr() + '"></label>'
-      + '<label class="span2">备注（如：预支、现金、微信）<input type="text" id="wage-pay-note" placeholder="可留空"></label>'
-      + '</div>'
-      + '<button class="primary" id="btn-wage-pay-add"' + addBtnDisabled + '>' + addBtnText + '</button>';
+    : (remain <= 0
+      ? '<p class="muted" style="font-size:12px">工资已全额发放，无需继续登记。</p>'
+      : '<div class="form-grid" style="margin-top:10px">'
+        + '<label>发放金额 <input type="number" id="wage-pay-amount" min="0" step="1" inputmode="numeric" value="' + remain + '" placeholder="留空等于剩余待发"></label>'
+        + '<label>发放日期 <input type="date" id="wage-pay-date" value="' + todayStr() + '"></label>'
+        + '<label class="span2">备注 <input type="text" id="wage-pay-note"></label>'
+        + '</div>'
+        + '<button class="primary" id="btn-wage-pay-add">登记发放</button>');
   $('#modal').innerHTML =
     '<div class="modal-head"><h2>' + esc(empName(w.employeeId)) + ' · ' + esc(w.period) + ' 工资明细</h2><button class="modal-x" data-close>&times;</button></div>'
     + '<div class="kv"><span>工资金额</span><input type="number" id="wage-amount-edit" value="' + w.amount + '" min="0" step="1" style="width:120px"> <button class="ghost small" id="btn-wage-amount-save">保存</button></div>'
