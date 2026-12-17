@@ -1,10 +1,10 @@
 'use strict';
 
-const CACHE_NAME = 'accounting-pwa-v41';
+const CACHE_NAME = 'accounting-pwa-v42';
 const CORE_ASSETS = [
   './index.html',
   './assets/favicon.ico?v=20260521',
-  './assets/css/app.css?v=88',
+  './assets/css/app.css?v=89',
   './assets/js/ledger-core.js?v=140',
   './assets/js/app.js?v=162',
   './manifest.webmanifest?v=20261122-2',

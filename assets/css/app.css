@@ -282,7 +282,7 @@ body.modal-open{overflow:hidden}
   #sidebar nav{display:none}
   #mobile-nav{position:fixed;left:0;right:0;bottom:0;width:100%;height:calc(56px + env(safe-area-inset-bottom));display:flex;background:var(--panel);border-top:1px solid var(--border);padding:0 4px env(safe-area-inset-bottom);z-index:40;transform:translateZ(0);-webkit-transform:translateZ(0)}
   #mobile-nav .nav-btn{flex:1;width:auto;height:100%;margin:0;padding:0 2px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;border-radius:var(--radius-m)}
-  #main{padding:calc(14px + env(safe-area-inset-top,0px)) 12px calc(78px + env(safe-area-inset-bottom,0px))}
+  #main{padding:calc(8px + env(safe-area-inset-top,0px)) 12px calc(78px + env(safe-area-inset-bottom,0px))}
   .page-head{flex-direction:column;align-items:flex-start;gap:10px}
   .cust-detail-head{flex-direction:row;align-items:center;gap:6px;flex-wrap:nowrap;margin-bottom:16px;position:relative}
   .cust-detail-head .back-btn{position:relative;z-index:10;flex-shrink:0}
