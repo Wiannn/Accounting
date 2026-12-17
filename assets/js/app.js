@@ -1288,6 +1288,7 @@ async function saveSubcat() {
 document.addEventListener('click', e => {
   if (e.target.closest('#btn-add-sub')) { e.preventDefault(); openSubcatModal(); }
   if (e.target.closest('#btn-add-inc-type')) { e.preventDefault(); openIncTypeModal(); }
+  if (e.target.closest('#btn-add-role')) { e.preventDefault(); openRoleModal(); }
 });
 
 /* ---------- 自定义收入费用类型 ---------- */
@@ -1318,6 +1319,44 @@ async function saveIncType() {
   renderIncTypes(name);
   closeSubcatModal();
   toast('已新增类型：' + name);
+}
+
+/* ---------- 自定义员工职位 ---------- */
+function roleList() {
+  const base = (S.settings.roles && S.settings.roles.length) ? S.settings.roles : ROLE_ORDER;
+  const list = base.slice();
+  S.employees.forEach(e2 => { if (e2.role && !list.includes(e2.role)) list.push(e2.role); });
+  return list;
+}
+function renderRoleOptions(selected) {
+  const sel = $('#emp-role');
+  if (!sel) return;
+  const keep = selected || sel.value;
+  sel.innerHTML = '<option value="">请选择</option>' + roleList().map(r => '<option' + (r === keep ? ' selected' : '') + '>' + esc(r) + '</option>').join('');
+}
+function openRoleModal() {
+  $('#subcat-modal').innerHTML =
+    '<div class="modal-head"><h2>新增职位</h2><button class="modal-x" id="btn-subcat-x">&times;</button></div>'
+    + '<label style="display:block">职位名称<input type="text" id="subcat-name" autocomplete="off" style="width:100%;margin-top:6px"></label>'
+    + '<div class="modal-foot"><button class="ghost" id="btn-subcat-cancel">取消</button><button class="primary" id="btn-role-save">保存</button></div>';
+  $('#subcat-mask').classList.remove('hidden');
+  $('#btn-subcat-x').addEventListener('click', closeSubcatModal);
+  $('#btn-subcat-cancel').addEventListener('click', closeSubcatModal);
+  $('#btn-role-save').addEventListener('click', saveRole);
+  $('#subcat-name').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveRole(); } });
+  $('#subcat-name').focus();
+}
+async function saveRole() {
+  const name = ($('#subcat-name').value || '').trim();
+  if (!name) { toast('请输入职位名称'); return; }
+  if (roleList().includes(name)) { toast('该职位已存在'); return; }
+  const list = (S.settings.roles && S.settings.roles.length ? S.settings.roles.slice() : ROLE_ORDER.slice());
+  list.push(name);
+  S.settings.roles = list;
+  await saveSetting('roles', list);
+  renderRoleOptions(name);
+  closeSubcatModal();
+  toast('已新增职位：' + name);
 }
 
 function initTxForm() {
@@ -2771,6 +2810,7 @@ function openEmpManage() {
   $('#page-emp-manage').classList.remove('hidden');
   $('#page-emp-manage').classList.add('active');
   renderEmpList();
+  renderRoleOptions();
   const nameInput = $('#emp-name');
   if (nameInput) nameInput.value = '';
 }
@@ -2780,7 +2820,7 @@ function openEmpEdit(empId) {
   const emp = S.employees.find(x => x.id === empId);
   if (!emp) return;
   currentEmpEditId = empId;
-  const roles = ROLE_ORDER.slice();
+  const roles = roleList();
   if (emp.role && !roles.includes(emp.role)) roles.push(emp.role);
   $('#modal').innerHTML =
     '<div class="modal-head"><h2>编辑员工</h2><button class="modal-x" data-close>&times;</button></div>'
@@ -3245,6 +3285,9 @@ function validateBackup(data) {
   const settings = data.settings || {};
   if (settings.incomeFees !== undefined && (!Array.isArray(settings.incomeFees) || settings.incomeFees.some(x => typeof x !== 'string'))) {
     throw invalid('收入费用类型格式不正确');
+  }
+  if (settings.roles !== undefined && (!Array.isArray(settings.roles) || settings.roles.some(x => typeof x !== 'string'))) {
+    throw invalid('员工职位格式不正确');
   }
   if (settings.catGroups !== undefined) {
     if (!settings.catGroups || typeof settings.catGroups !== 'object' || Array.isArray(settings.catGroups)) throw invalid('支出分类格式不正确');
