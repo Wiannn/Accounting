@@ -108,7 +108,7 @@ label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:6
 .seg-btn.active{background:#fff;color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .filters{display:flex;gap:8px}
 .backup-btns{display:flex;gap:8px}
-.backup-btns .primary{flex:1}
+.backup-btns button{flex:1;min-width:0;height:38px;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;line-height:1}
 .settings-group{margin-bottom:22px}
 .settings-group-title{display:flex;align-items:center;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.06em;margin:0 0 10px 2px;padding-left:9px;line-height:1.2;border-left:3px solid var(--primary)}
 .settings-group .panel{margin-bottom:10px}
@@ -299,7 +299,7 @@ body.modal-open{overflow:hidden}
   th,td{white-space:nowrap}
   .panel>.primary{width:100%;padding:13px}
   .backup-btns{flex-direction:column;gap:10px}
-  .backup-btns .primary{width:100%}
+  .backup-btns button{width:100%;flex:none;height:42px}
   .seg{width:100%}
   .seg-btn{flex:1;padding:10px 8px}
   .filters{width:100%}
