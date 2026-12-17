@@ -1929,6 +1929,7 @@ const handleModalClick = async e => {
     if (S.employees.some(e2 => e2.name === name && e2.id !== emp.id)) { toast('员工已存在'); return; }
     emp.name = name;
     emp.role = role;
+    emp.active = $('#emp-edit-active').value === '1';
     await dbPut('employees', emp);
     await loadState();
     closeModal();
@@ -1936,16 +1937,6 @@ const handleModalClick = async e => {
     renderEmpList();
     renderWageList();
     toast('员工已更新');
-    return;
-  }
-  if (t.dataset.toggleEmp) {
-    const emp = S.employees.find(x => x.id === t.dataset.toggleEmp);
-    if (!emp) return;
-    if (emp.active && !confirm('将「' + emp.name + '」设为离职？离职后生成工资单不再包含该员工。')) return;
-    emp.active = !emp.active;
-    await dbPut('employees', emp);
-    await loadState();
-    renderEmpList();
     return;
   }
   if (t.dataset.delEmp) {
@@ -2649,12 +2640,11 @@ function renderEmpList() {
   el.innerHTML = sortedEmps.map(e2 =>
     '<div class="item-card' + (e2.active ? '' : ' inactive') + '">'
     + '<div class="ic-main">'
-    + '<div class="ic-title">' + esc(e2.name) + ' ' + (e2.role ? '<span class="badge badge-info">' + esc(e2.role) + '</span>' : '') + (e2.active ? '' : '<span class="badge badge-gray">离职</span>') + '</div>'
+    + '<div class="ic-title">' + esc(e2.name) + ' ' + (e2.role ? '<span class="badge badge-info">' + esc(e2.role) + '</span>' : '') + '</div>'
     + '</div>'
     + '<div class="ic-act">'
-    + (e2.active ? '<span class="badge badge-ok">在职</span>' : '')
+    + (e2.active ? '<span class="badge badge-ok">在职</span>' : '<span class="badge badge-gray">离职</span>')
     + '<button class="link-btn" data-edit-emp="' + e2.id + '">编辑</button>'
-    + '<button class="link-btn" data-toggle-emp="' + e2.id + '">' + (e2.active ? '离职' : '恢复') + '</button>'
     + '<button class="link-btn danger" data-del-emp="' + e2.id + '">删除</button>'
     + '</div></div>'
   ).join('') || '<div class="empty" style="padding:18px;text-align:center;color:var(--muted)">暂无员工</div>';
@@ -2686,6 +2676,10 @@ function openEmpEdit(empId) {
     + '<label>职位 <select id="emp-edit-role">'
     + '<option value="">请选择</option>'
     + roles.map(r => '<option' + (r === emp.role ? ' selected' : '') + '>' + esc(r) + '</option>').join('')
+    + '</select></label>'
+    + '<label>状态 <select id="emp-edit-active">'
+    + '<option value="1"' + (emp.active ? ' selected' : '') + '>在职</option>'
+    + '<option value="0"' + (emp.active ? '' : ' selected') + '>离职</option>'
     + '</select></label>'
     + '</div>'
     + '<button class="primary block" id="btn-save-emp">保存修改</button>';
