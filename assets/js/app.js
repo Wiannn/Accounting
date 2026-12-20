@@ -1936,6 +1936,20 @@ function renderBills() {
     const bills = list.filter(b => b.customerId === cid);
     const sum = { remaining: sumMoney(bills.map(b => billState(b).remaining)) };
     const isOpen = expandedBillGroups.has(cid);
+    // 展开后按账期年份分组，跨年时旧账与新账分层，避免被新月份盖住
+    const years = [];
+    bills.forEach(b => {
+      const y = /^\d{4}/.test(b.period || '') ? b.period.slice(0, 4) : '未设账期';
+      let g = years[years.length - 1];
+      if (!g || g.year !== y) { g = { year: y, bills: [] }; years.push(g); }
+      g.bills.push(b);
+    });
+    const innerHtml = years.map(g => {
+      const rem = sumMoney(g.bills.map(b => billState(b).remaining));
+      return '<div class="bill-year-head"><span class="bill-year-label">' + esc(g.year) + (g.year.length === 4 ? ' 年' : '') + '</span>'
+        + '<span>' + g.bills.length + ' 笔 · 待收 ' + fmtInt(rem) + '</span></div>'
+        + g.bills.map(billCardHtml).join('');
+    }).join('');
     return '<div class="bill-group">'
       + '<div class="item-card bill-group-head" data-group="' + cid + '">'
       + '<div class="bill-group-top"><div class="ic-title bill-group-name">' + esc(custName(cid)) + '</div><div class="ic-sub2 bill-group-toggle">' + (isOpen ? '收起 ▲' : '展开 ▼') + '</div></div>'
@@ -1944,7 +1958,7 @@ function renderBills() {
       + '<div class="bill-group-stat"><span>待收金额</span><strong class="' + (sum.remaining > 0 ? 'neg' : '') + '">' + fmtInt(sum.remaining > 0 ? sum.remaining : 0) + '</strong></div>'
       + '</div>'
       + '</div>'
-      + (isOpen ? '<div class="bill-group-inner">' + bills.map(billCardHtml).join('') + '<div class="group-foot"><button class="ghost small" data-custdetail="' + cid + '">账单明细</button><button class="ghost small" data-custinfo="' + cid + '">收费标准</button></div></div>' : '')
+      + (isOpen ? '<div class="bill-group-inner">' + innerHtml + '<div class="group-foot"><button class="ghost small" data-custdetail="' + cid + '">账单明细</button><button class="ghost small" data-custinfo="' + cid + '">收费标准</button></div></div>' : '')
       + '</div>';
   }).join('') || '<div class="empty" style="padding:18px;text-align:center;color:var(--muted)">暂无客户，点上方「客户管理」添加</div>';
   $('#bills-list').innerHTML = html;
