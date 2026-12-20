@@ -124,7 +124,7 @@ label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:6
   border:1px solid var(--border);
   border-radius:var(--radius-m);
   background:#fff;
-  color:var(--fg);
+  color:var(--text);
   font-size:14px;
 }
 .hidden{display:none !important}
@@ -320,7 +320,7 @@ body.modal-open{overflow:hidden}
     border:1px solid var(--border);
     border-radius:var(--radius-m);
     background:#fff;
-    color:var(--fg);
+    color:var(--text);
     font-size:14px;
     -webkit-appearance:none;
   }

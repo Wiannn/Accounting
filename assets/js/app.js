@@ -25,7 +25,6 @@ function wageStatus(w) {
   if (compareMoney(paid, total) >= 0) return 'paid';
   return 'partial';
 }
-const absCount = w => (w.absenceDates && w.absenceDates.length) || (w.absence || 0);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const daysBetween = (from, to) => Math.floor((new Date(to) - new Date(from)) / 86400000);
 const stBadge = k => k === 'settled' ? 'ok' : k === 'partial' ? 'info' : 'warn';
@@ -50,7 +49,7 @@ function applyExpenseToWages(exp, wages) {
     const kept = pays.filter(p => p.expenseId !== exp.id);
     if (kept.length !== pays.length) { w.payments = kept; touched.push(w); }
   });
-  const target = (exp.category === '工资' && exp.employeeId && exp.wagePeriod && exp.status !== 'pending' && !exp.wageId)
+  const target = (exp.category === '工资' && exp.employeeId && exp.wagePeriod && exp.status !== 'pending' && !exp.wageId && exp.sub !== '报销')
     ? (wages || []).find(w => w.employeeId === exp.employeeId && w.period === exp.wagePeriod)
     : null;
   if (target) {
@@ -72,14 +71,14 @@ function applyExpenseToWages(exp, wages) {
 }
 // 某张工资单所在月份、尚未计入发放的工资支出
 function unlinkedWageExpenses(w) {
-  return S.expenses.filter(x => x.category === '工资' && !x.wageId && x.status !== 'pending'
+  return S.expenses.filter(x => x.category === '工资' && !x.wageId && x.status !== 'pending' && x.sub !== '报销'
     && x.employeeId === w.employeeId
     && (x.wagePeriod ? x.wagePeriod === w.period : (x.date || '').slice(0, 7) === w.period)
     && !linkedWagePayment(S.wages, x.id));
 }
 // 记一笔的工资支出找不到对应工资单时，自动补建一张（应发金额待补）
 function ensureWageForExpense(exp, wages) {
-  if (exp.category !== '工资' || !exp.employeeId || !exp.wagePeriod || exp.status === 'pending') return null;
+  if (exp.category !== '工资' || !exp.employeeId || !exp.wagePeriod || exp.status === 'pending' || exp.sub === '报销') return null;
   const exist = wages.find(w => w.employeeId === exp.employeeId && w.period === exp.wagePeriod);
   if (exist) return exist;
   const w = { id: uid(), employeeId: exp.employeeId, period: exp.wagePeriod, amount: 0, absence: 0, absenceDates: [], paidDate: null, payments: [], createdAt: Date.now() };
@@ -116,7 +115,7 @@ function openWageSyncModal() {
   const total = sumMoney(items.map(it => it.amount));
   const rows = items.map((it, i) =>
     '<tr><td>' + esc(empName(it.employeeId)) + '</td>'
-    + '<td><input type="month" class="sync-period" data-sync-idx="' + i + '" value="' + esc(it.period) + '" style="width:132px"></td>'
+    + '<td><input type="month" class="sync-period" data-sync-idx="' + i + '" value="' + esc(it.period) + '" style="width:118px"></td>'
     + '<td>' + it.expenses.length + ' 笔' + syncDupHint(it) + '</td><td style="text-align:right">' + fmtInt(it.amount) + '</td></tr>'
   ).join('');
   $('#modal').innerHTML =
@@ -2520,9 +2519,12 @@ const handleModalClick = async e => {
     if (linked) {
       linked.wage.payments = (linked.wage.payments || []).filter(p => p.expenseId !== currentLedgerId.id);
       refreshWagePaidDate(linked.wage);
+      // 自动补建的空工资单随支出一起清掉，避免员工页残留 ¥0 月份
+      const emptyWage = (Number(linked.wage.amount) || 0) <= 0 && !(linked.wage.payments || []).length;
       await dbAtomicWrite(['expenses', 'wages'], tx => {
         tx.objectStore('expenses').delete(currentLedgerId.id);
-        tx.objectStore('wages').put(linked.wage);
+        if (emptyWage) tx.objectStore('wages').delete(linked.wage.id);
+        else tx.objectStore('wages').put(linked.wage);
       });
       await loadState();
       renderWages();
@@ -3192,14 +3194,15 @@ function renderEmpDetail(eid) {
         const due = Number(w.amount) || 0;
         const paid = wagePaid(w);
         const left = Math.max(0, subtractMoney(due, paid));
-        const abs = absCount(w);
+        const att = wageAttStats(w);
+        const hasAtt = Object.keys(w.attendance || {}).length > 0 || (w.absenceDates || []).length > 0;
         return '<tr class="clickable" data-wage="' + w.id + '"><td>' + esc(w.period) + '</td>'
           + '<td>' + (due > 0 ? fmtInt(due) : '<span class="muted">未设定</span>') + '</td>'
           + '<td>' + fmtInt(paid) + '</td>'
           + '<td>' + fmtInt(left) + '</td>'
           + '<td>' + wageBadge(wageStatus(w)) + '</td>'
           + '<td>' + esc(wagePayDateText(w)) + '</td>'
-          + '<td>' + (abs > 0 ? '缺勤 ' + abs + ' 天' : '全勤') + '</td></tr>';
+          + '<td>' + (att.absent > 0 ? '缺勤 ' + att.absent + ' 天' : (hasAtt ? '全勤' : '—')) + '</td></tr>';
       }).join('') || '<tr><td colspan="7" class="empty">本年度暂无工资单</td></tr>')
     + '</tbody></table>'
     + '<p class="muted" style="margin-top:8px">点击月份可查看发放明细、登记发放或修改工资</p>'
