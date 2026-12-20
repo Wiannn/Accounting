@@ -240,7 +240,7 @@ body.modal-open{overflow:hidden}
 .group-foot{display:flex;gap:8px}
 
 /* 月账本样式 */
-.ledger-topbar{position:sticky;top:0;z-index:10;background:var(--bg);padding:12px 14px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:10px}
+.ledger-topbar{position:sticky;top:0;z-index:10;background:var(--bg);padding:0 0 12px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:10px}
 .ledger-topbar .lb-month-wrap{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;min-width:0}
 .ledger-topbar .lb-year{font-size:10px;line-height:1;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .ledger-topbar .lb-month{position:relative;width:52px;height:36px;flex-direction:row;align-items:center;justify-content:center;min-width:0;overflow:hidden;border:1px solid var(--border);border-radius:var(--radius-m);background:#fff;color:var(--text);cursor:pointer}
@@ -293,8 +293,9 @@ body.modal-open{overflow:hidden}
   .logo{display:none}
   .logo-sub{display:none}
   #sidebar nav{display:none}
-  #mobile-nav{position:fixed;left:0;right:0;bottom:0;width:100%;height:calc(56px + env(safe-area-inset-bottom));display:flex;background:var(--panel);border-top:1px solid var(--border);padding:0 4px env(safe-area-inset-bottom);z-index:40;transform:translateZ(0);-webkit-transform:translateZ(0)}
-  #mobile-nav .nav-btn{flex:1;width:auto;height:100%;margin:0;padding:0 2px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;border-radius:var(--radius-m)}
+  #mobile-nav{position:fixed;left:0;right:0;bottom:0;width:100%;height:calc(62px + env(safe-area-inset-bottom));display:flex;background:var(--panel);border-top:1px solid var(--border);padding:0 4px env(safe-area-inset-bottom);z-index:40;transform:translateZ(0);-webkit-transform:translateZ(0)}
+  #mobile-nav .nav-btn{flex:1;width:auto;margin:5px 3px;padding:3px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;font-size:11px;line-height:1;border-radius:10px}
+  #mobile-nav .nav-btn svg{width:24px;height:24px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   #main{padding:env(safe-area-inset-top,0px) 12px calc(78px + env(safe-area-inset-bottom,0px))}
   .page-head{flex-direction:column;align-items:flex-start;gap:10px}
   .cust-detail-head{flex-direction:row;align-items:center;gap:6px;flex-wrap:nowrap;margin-bottom:16px;position:relative}
