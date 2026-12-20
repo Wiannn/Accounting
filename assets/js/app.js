@@ -2540,6 +2540,7 @@ const handleModalClick = async e => {
   }
 
   if (t.classList.contains('cal-day') && t.dataset.absDay) {
+    if (t.disabled) return;
     const w = S.wages.find(x => x.id === currentWageId);
     if (!w) return;
     const day = Number(t.dataset.absDay);
@@ -3312,7 +3313,8 @@ function openWageModal(wid) {
     const state = att[dateStr] || (absSet.has(dateStr) ? 'absent' : '');
     const cls = state === 'work' ? ' cal-work' : state === 'absent' ? ' cal-absent' : state === 'overtime' ? ' cal-overtime' : '';
     const label = m + '月' + d + '日' + (ATT_LABEL[state] ? ' ' + ATT_LABEL[state] : '');
-    calCells += '<button class="cal-day' + cls + '" data-abs-day="' + d + '" aria-label="' + label + '" title="' + label + '">' + d + '</button>';
+    const future = dateStr > todayStr();
+    calCells += '<button class="cal-day' + cls + '" data-abs-day="' + d + '"' + (future ? ' disabled aria-disabled="true"' : '') + ' aria-label="' + label + '" title="' + label + '">' + d + '</button>';
   }
   const pad = (7 - ((firstWeekday + daysInMonth) % 7)) % 7;
   for (let i = 0; i < pad; i++) calCells += '<div class="cal-day empty"></div>';
@@ -3330,7 +3332,7 @@ function openWageModal(wid) {
       ? '<div class="kv" style="display:block"><span>发现 ' + unlinkedExp.length + ' 笔工资支出未计入发放（合计 ' + fmtInt(unlinkedSum) + '）<button class="link-btn" id="btn-wage-link-exp">计入发放</button></span></div>'
       : '')
     + '<div class="kv"><span>打卡统计</span><b id="wage-cal-stats">出勤 ' + attStats.work + ' 天 · 缺勤 ' + attStats.absent + ' 天 · 加班 ' + attStats.overtime + ' 天</b></div>'
-    + '<div class="kv" style="display:block"><span>点击日期切换：无 → 出勤 → 加班 → 缺勤 → 无</span>'
+    + '<div class="kv" style="display:block"><span>点击日期切换：无 → 出勤 → 加班 → 缺勤 → 无（未来日期不可选）</span>'
     + '<div class="cal-legend"><span><i class="work"></i>出勤</span><span><i class="overtime"></i>加班</span><span><i class="absent"></i>缺勤</span></div>'
     + '<div class="cal-grid" id="wage-abs-cal">' + calCells + '</div></div>'
     + '<div style="border-top:1px solid var(--border);margin:12px 0"></div>'

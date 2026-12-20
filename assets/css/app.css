@@ -90,6 +90,8 @@ button{font-family:inherit}
 .cal-legend i.absent{background:#0064FA}
 .cal-legend i.overtime{background:#1E7B34}
 .cal-day.empty{background:transparent;border:none;cursor:default}
+.cal-day:disabled{opacity:.4;cursor:not-allowed}
+.cal-day:disabled:hover{border-color:var(--border);color:var(--text)}
 .mini-btn{background:var(--gray-bg);border:none;border-radius:6px;padding:7px 10px;font-size:12px;color:var(--text);cursor:pointer;white-space:nowrap}
 input,select{font-family:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-m);background:#fff;color:var(--text)}
 textarea{font-family:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-m);background:#fff;color:var(--text);width:100%;min-height:64px;resize:vertical}
