@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=20261122">
 <title>公司记账</title>
   <link rel="icon" type="image/x-icon" href="assets/favicon.ico?v=20260521">
-<link rel="stylesheet" href="assets/css/app.css?v=94">
+<link rel="stylesheet" href="assets/css/app.css?v=95">
 </head>
 <body>
 <div id="app">
@@ -72,7 +72,8 @@
             <button class="primary" id="btn-backup">导出备份</button>
             <button class="ghost" id="btn-restore">导入备份</button>
           </div>
-          <p class="panel-warn">导入前会自动导出当前数据备份；恢复将覆盖当前全部数据</p>
+          <p class="panel-warn">恢复将覆盖当前全部数据，请先导出备份</p>
+          <p class="muted" id="backup-hint" style="margin-top:8px"></p>
           <input type="file" id="restore-file" accept=".json,application/json" class="hidden">
         </div>
       </div>
@@ -224,6 +225,10 @@
           <div class="card add-card slim" id="card-emp-manage"><span class="card-label">员工管理</span><span class="slim-plus">＋</span></div>
           <div class="card add-card slim" id="card-wage-gen"><span class="card-label">生成月工资单</span><span class="slim-plus">＋</span></div>
         </div>
+        <div class="wage-filter">
+          <input type="search" id="wage-search" placeholder="搜索员工姓名" autocomplete="off">
+          <label class="check"><input type="checkbox" id="wage-active-only"> 仅在职</label>
+        </div>
         <div class="panel">
           <div class="panel-title"><span>员工工资 <span class="muted" style="font-weight:normal;font-size:12px">（点击员工展开）</span></span><button class="ghost small" id="btn-wage-sync">同步工资支出</button></div>
           <div class="item-list" id="wage-list"></div>
@@ -276,6 +281,6 @@
 <div id="toast" class="hidden"></div>
 
 <script src="assets/js/ledger-core.js?v=140"></script>
-<script src="assets/js/app.js?v=169"></script>
+<script src="assets/js/app.js?v=170"></script>
 </body>
 </html>

@@ -1,17 +1,21 @@
 'use strict';
 
-const CACHE_NAME = 'accounting-pwa-v53';
+const CACHE_NAME = 'accounting-pwa-v54';
 const CORE_ASSETS = [
   './index.html',
   './assets/favicon.ico?v=20260521',
-  './assets/css/app.css?v=94',
+  './assets/css/app.css?v=95',
   './assets/js/ledger-core.js?v=140',
-  './assets/js/app.js?v=169',
+  './assets/js/app.js?v=170',
   './manifest.webmanifest?v=20261122-2',
   './assets/vendor/xlsx.min.js',
   './assets/icons/icon-192.png?v=20261122',
   './assets/icons/icon-512.png?v=20261122'
 ];
+
+self.addEventListener('message', event => {
+  if (event.data === 'SKIP_WAITING') self.skipWaiting();
+});
 
 self.addEventListener('install', event => {
   event.waitUntil(

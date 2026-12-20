@@ -91,6 +91,7 @@ function pendingWageSyncItems() {
   const map = new Map();
   S.expenses.forEach(e => {
     if (e.category !== '工资' || !e.employeeId || e.status === 'pending' || e.wageId) return;
+    if (e.sub === '报销') return;
     if (!S.employees.some(x => x.id === e.employeeId)) return;
     if (linkedWagePayment(S.wages, e.id)) return;
     const period = e.wagePeriod || (e.date || '').slice(0, 7);
@@ -103,18 +104,25 @@ function pendingWageSyncItems() {
   });
   return Array.from(map.values()).sort((a, b) => b.period.localeCompare(a.period));
 }
+function syncDupHint(it) {
+  const w = S.wages.find(x => x.employeeId === it.employeeId && x.period === it.period);
+  if (!w) return '';
+  const hit = it.expenses.filter(e => (w.payments || []).some(p => !p.expenseId && Number(p.amount) === Number(e.amount) && (p.date || '') === (e.date || ''))).length;
+  return hit ? ' <span class="badge badge-warn">疑似已登记</span>' : '';
+}
 function openWageSyncModal() {
   const items = pendingWageSyncItems();
   if (!items.length) { toast('没有需要同步的工资支出'); return; }
   const total = sumMoney(items.map(it => it.amount));
-  const rows = items.map(it =>
-    '<tr><td>' + esc(empName(it.employeeId)) + '</td><td>' + esc(it.period) + '</td>'
-    + '<td>' + it.expenses.length + ' 笔</td><td style="text-align:right">' + fmtInt(it.amount) + '</td></tr>'
+  const rows = items.map((it, i) =>
+    '<tr><td>' + esc(empName(it.employeeId)) + '</td>'
+    + '<td><input type="month" class="sync-period" data-sync-idx="' + i + '" value="' + esc(it.period) + '" style="width:132px"></td>'
+    + '<td>' + it.expenses.length + ' 笔' + syncDupHint(it) + '</td><td style="text-align:right">' + fmtInt(it.amount) + '</td></tr>'
   ).join('');
   $('#modal').innerHTML =
     '<div class="modal-head"><h2>同步工资支出</h2><button class="modal-x" data-close>&times;</button></div>'
     + '<p class="muted" style="margin-bottom:10px">共 ' + items.length + ' 个月、合计 ' + fmtInt(total) + '。确认后自动生成对应工资单（应发待补）并计入发放。</p>'
-    + '<p class="muted" style="margin:-4px 0 10px">若这些支出已在工资明细里登记过发放，请勿重复同步。</p>'
+    + '<p class="muted" style="margin:-4px 0 10px">月份可直接修改；若这些支出已在工资明细里登记过发放，请勿重复同步。</p>'
     + '<table><thead><tr><th>员工</th><th>月份</th><th>笔数</th><th style="text-align:right">合计</th></tr></thead><tbody>' + rows + '</tbody></table>'
     + '<div class="modal-foot"><button class="ghost" data-close>取消</button><button class="primary" id="btn-wage-sync-run">生成 ' + items.length + ' 张工资单</button></div>';
   $('#modal-mask').classList.remove('hidden');
@@ -425,6 +433,7 @@ function renderPage(p) {
     $('#wage-main').classList.remove('hidden');
   }
   ({ add: renderAdd, bills: renderBills, wages: renderWages, settings: renderExportCustSelect }[p] || function () {})();
+  if (p === 'settings') renderBackupHint();
 }
 
 /* ---------- 客户页顶部统计 ---------- */
@@ -2150,6 +2159,25 @@ const handleModalClick = async e => {
     return;
   }
 
+  if (t.id === 'btn-gen-wages-all') {
+    const period = $('#wage-period').value;
+    if (!period) { toast('请选择工资月份'); return; }
+    const todo = S.employees.filter(e2 => e2.active && !S.wages.some(w => w.employeeId === e2.id && w.period === period));
+    if (!todo.length) { toast('在职员工本月工资均已生成'); return; }
+    if (!confirm('为 ' + todo.length + ' 位在职员工生成 ' + period + ' 工资单？\n应发沿用上一张工资单金额，没有则留空待补。')) return;
+    const rows = todo.map(e2 => {
+      const prev = S.wages.filter(w => w.employeeId === e2.id && (w.period || '') < period)
+        .sort((a, b) => b.period.localeCompare(a.period))[0];
+      return { id: uid(), employeeId: e2.id, period: period, amount: prev ? Number(prev.amount) || 0 : 0, absence: 0, absenceDates: [], paidDate: null, payments: [], createdAt: Date.now() };
+    });
+    await dbAtomicWrite(['wages'], tx => { rows.forEach(w => tx.objectStore('wages').put(w)); });
+    await loadState();
+    closeModal();
+    renderWageList();
+    toast('已批量生成 ' + rows.length + ' 张工资单');
+    return;
+  }
+
   if (t.id === 'btn-add-cust') {
     const name = $('#cust-name').value.trim();
     if (!name) { toast('请输入客户名称'); return; }
@@ -2298,18 +2326,29 @@ const handleModalClick = async e => {
   if (t.id === 'btn-wage-amount-save') {
     const w = S.wages.find(x => x.id === currentWageId);
     if (!w) return;
-    const val = Math.max(0, Math.round(Number($('#wage-amount-edit').value) || 0));
+    const input = $('#wage-amount-edit');
+    const raw = String(input.value || '').trim();
+    const val = Math.round(Number(raw) || 0);
+    if (!raw || val <= 0) { toast('应发金额需大于 0'); input.value = Number(w.amount) || ''; return; }
+    if (val === (Number(w.amount) || 0)) return;
     w.amount = val;
     await dbPut('wages', w);
     await loadState();
-    openWageModal(currentWageId);
+    refreshWageModalSections();
     renderWages();
-    toast(val > 0 ? '工资金额已更新' : '工资金额已清空');
+    toast('应发金额已更新');
     return;
   }
   if (t.id === 'btn-wage-sync-run') {
     const items = pendingWageSyncItems();
     if (!items.length) { closeModal(); toast('没有需要同步的工资支出'); return; }
+    const bad = $$('#modal [data-sync-idx]').some(inp => {
+      const i = Number(inp.dataset.syncIdx);
+      if (!/^\d{4}-\d{2}$/.test(inp.value)) return true;
+      if (items[i]) items[i].period = inp.value;
+      return false;
+    });
+    if (bad) { toast('请选择正确的工资月份'); return; }
     await syncWageExpenses(items);
     closeModal();
     renderWages();
@@ -2506,7 +2545,7 @@ const handleModalClick = async e => {
     const att = Object.assign({}, w.attendance || {});
     const absSet = new Set(w.absenceDates || []);
     // 兼容旧数据：absenceDates 里有但 attendance 没记的，视为缺勤
-    let cur = att[d] || (absSet.has(d) ? 'absent' : '');
+    const cur = att[d] || (absSet.has(d) ? 'absent' : '');
     // 循环：无 → 出勤 → 加班 → 缺勤 → 无
     const next = cur === 'work' ? 'overtime' : cur === 'overtime' ? 'absent' : cur === 'absent' ? '' : 'work';
     if (next) att[d] = next; else delete att[d];
@@ -2517,7 +2556,18 @@ const handleModalClick = async e => {
     w.absence = dates.length;
     await dbPut('wages', w);
     await loadState();
-    openWageModal(currentWageId);
+    // 就地更新格子与统计，不重建弹窗，避免丢失未保存的应发金额和滚动位置
+    const w2 = S.wages.find(x => x.id === currentWageId);
+    if (!w2) return;
+    const st2 = (w2.attendance || {})[d] || (new Set(w2.absenceDates || []).has(d) ? 'absent' : '');
+    t.className = 'cal-day' + (st2 === 'work' ? ' cal-work' : st2 === 'absent' ? ' cal-absent' : st2 === 'overtime' ? ' cal-overtime' : '');
+    const mm = Number(w2.period.split('-')[1]);
+    const label = mm + '月' + day + '日' + (ATT_LABEL[st2] ? ' ' + ATT_LABEL[st2] : '');
+    t.setAttribute('aria-label', label);
+    t.title = label;
+    const stats = wageAttStats(w2);
+    const statsEl = $('#wage-cal-stats');
+    if (statsEl) statsEl.textContent = '出勤 ' + stats.work + ' 天 · 缺勤 ' + stats.absent + ' 天 · 加班 ' + stats.overtime + ' 天';
     renderWages();
     return;
   }
@@ -2567,6 +2617,21 @@ $('#modal').addEventListener('change', e => {
 
 // 发放记录备注：与记一笔工资支出的备注双向同步
 $('#modal').addEventListener('change', async e => {
+  if (e.target.id === 'wage-amount-edit') {
+    const w = S.wages.find(x => x.id === currentWageId);
+    if (!w) return;
+    const raw = String(e.target.value || '').trim();
+    const val = Math.round(Number(raw) || 0);
+    if (!raw || val <= 0) { toast('应发金额需大于 0'); e.target.value = Number(w.amount) || ''; return; }
+    if (val === (Number(w.amount) || 0)) return;
+    w.amount = val;
+    await dbPut('wages', w);
+    await loadState();
+    refreshWageModalSections();
+    renderWages();
+    toast('应发金额已更新');
+    return;
+  }
   const input = e.target.closest('[data-note-pay]');
   if (!input) return;
   const w = S.wages.find(x => x.id === currentWageId);
@@ -2977,7 +3042,10 @@ function openWageGen() {
     + '<label>工资金额（元） <input type="number" min="0" step="1" inputmode="numeric" id="wage-amount"></label>'
     + '<label>缺勤（天） <input type="number" min="0" step="1" inputmode="numeric" id="wage-absence"></label>'
     + '</div>'
-    + '<button class="primary" id="btn-gen-wages">生成工资单</button>';
+    + '<button class="primary" id="btn-gen-wages">生成工资单</button>'
+    + '<div style="border-top:1px solid var(--border);margin:14px 0 10px"></div>'
+    + '<p class="muted" style="font-size:12px;margin-bottom:8px">批量生成：为所选月份尚未生成工资单的在职员工一次生成，应发沿用该员工上一张工资单金额，没有则留空待补。</p>'
+    + '<button class="ghost" id="btn-gen-wages-all" style="width:100%;padding:9px 0">批量生成在职员工工资单</button>';
   renderWageGen();
   initCustPick({ select: '#wage-emp-select', btn: '#wage-emp-btn', pop: '#wage-emp-pop', label: '#wage-emp-label', placeholder: '选择员工' });
   $('#modal-mask').classList.remove('hidden');
@@ -3034,12 +3102,23 @@ function wagePayDateText(w) {
   return pays.map(p => p.date || '—').join('、');
 }
 
+let wageSearch = '';
+let wageActiveOnly = false;
+$('#wage-search').addEventListener('input', e => { wageSearch = e.target.value.trim().toLowerCase(); renderWageList(); });
+$('#wage-active-only').addEventListener('change', e => { wageActiveOnly = e.target.checked; renderWageList(); });
+
 function renderWageList() {
   const list = S.wages;
   const groups = {};
   list.forEach(w => { (groups[w.employeeId] = groups[w.employeeId] || []).push(w); });
-  const emps = Object.keys(groups).map(id => S.employees.find(e2 => e2.id === id) || { id, name: empName(id) || '未命名员工', role: '', active: true });
+  const emps = Object.keys(groups).map(id => S.employees.find(e2 => e2.id === id) || { id, name: empName(id) || '未命名员工', role: '', active: true })
+    .filter(e2 => {
+      if (wageActiveOnly && !e2.active) return false;
+      if (wageSearch && !String(e2.name || '').toLowerCase().includes(wageSearch)) return false;
+      return true;
+    });
   emps.sort(wageEmpSort);
+  const emptyText = (wageSearch || wageActiveOnly) ? '没有匹配的员工' : '暂无工资单';
   $('#wage-list').innerHTML = emps.map(e2 => {
     const ws = groups[e2.id].slice().sort((a, b) => b.period.localeCompare(a.period));
     // 展开框只显示未结清的月份，已发工资收进「工资明细」
@@ -3077,7 +3156,7 @@ function renderWageList() {
         + '<div class="wage-expand-foot"><button class="ghost small" data-empdetail="' + e2.id + '">工资明细</button></div>'
         + '</div>' : '')
       + '</div>';
-  }).join('') || '<div class="empty" style="padding:18px;text-align:center;color:var(--muted)">暂无工资单</div>';
+  }).join('') || '<div class="empty" style="padding:18px;text-align:center;color:var(--muted)">' + emptyText + '</div>';
 }
 
 function openEmpDetail(eid) {
@@ -3159,6 +3238,57 @@ $('#btn-emp-year-next').addEventListener('click', () => {
 });
 
 let currentWageId = null;
+const ATT_LABEL = { work: '出勤', overtime: '加班', absent: '缺勤' };
+// 打卡统计：attendance 优先，absenceDates 仅作旧数据兼容
+function wageAttStats(w) {
+  const att = w.attendance || {};
+  const absLegacy = new Set(w.absenceDates || []);
+  const days = new Set(Object.keys(att).concat(Array.from(absLegacy)));
+  let work = 0, overtime = 0, absent = 0;
+  days.forEach(d => {
+    const v = att[d] || (absLegacy.has(d) ? 'absent' : '');
+    if (v === 'work') work++;
+    else if (v === 'overtime') overtime++;
+    else if (v === 'absent') absent++;
+  });
+  return { work: work, overtime: overtime, absent: absent };
+}
+function wageStatusBadge(w) {
+  const st = wageStatus(w);
+  return st === 'paid' ? '<span class="badge badge-ok">已发</span>' : st === 'partial' ? '<span class="badge badge-info">部分发放</span>' : '<span class="badge badge-gray">待发</span>';
+}
+function wageRemainHtml(w) {
+  const total = Number(w.amount) || 0;
+  const paid = wagePaid(w);
+  const remain = Math.max(0, subtractMoney(total, paid));
+  return wageStatus(w) === 'paid'
+    ? '<div class="kv"><span>已全额发放</span><b>' + fmtInt(paid) + '</b></div>'
+    : '<div class="kv"><span>已发放</span><b>' + fmtInt(paid) + '</b></div>'
+      + (total > 0 ? '<div class="kv"><span>剩余待发</span><b>' + fmtInt(remain) + '</b></div>' : '');
+}
+function wagePayBlockHtml(w) {
+  const total = Number(w.amount) || 0;
+  const paid = wagePaid(w);
+  const remain = Math.max(0, subtractMoney(total, paid));
+  if (total <= 0) return '<p class="muted" style="font-size:12px">先补全工资金额后再登记发放。</p>';
+  if (remain <= 0) return '<p class="muted" style="font-size:12px">工资已全额发放，无需继续登记。</p>';
+  return '<div class="form-grid" style="margin-top:10px">'
+    + '<label>发放金额 <input type="number" id="wage-pay-amount" min="0" step="1" inputmode="numeric" value="' + remain + '" placeholder="留空等于剩余待发"></label>'
+    + '<label>发放日期 <input type="date" id="wage-pay-date" value="' + todayStr() + '"></label>'
+    + '<label class="span2">备注 <input type="text" id="wage-pay-note"></label>'
+    + '</div>'
+    + '<button class="primary" id="btn-wage-pay-add">登记发放</button>';
+}
+function refreshWageModalSections() {
+  const w = S.wages.find(x => x.id === currentWageId);
+  if (!w) return;
+  const stEl = $('#wage-status');
+  if (stEl) stEl.innerHTML = wageStatusBadge(w);
+  const remEl = $('#wage-remain');
+  if (remEl) remEl.innerHTML = wageRemainHtml(w);
+  const payEl = $('#wage-pay-block');
+  if (payEl) payEl.innerHTML = wagePayBlockHtml(w);
+}
 function openWageModal(wid) {
   const w = S.wages.find(x => x.id === wid);
   if (!w) return;
@@ -3170,8 +3300,7 @@ function openWageModal(wid) {
   const att = w.attendance || {};
   const unlinkedExp = unlinkedWageExpenses(w);
   const unlinkedSum = sumMoney(unlinkedExp.map(x => x.amount));
-  const workDays = Object.values(att).filter(v => v === 'work').length;
-  const otDays = Object.values(att).filter(v => v === 'overtime').length;
+  const attStats = wageAttStats(w);
   const weekNames = ['日', '一', '二', '三', '四', '五', '六'];
   let calCells = weekNames.map(n => '<div class="cal-head">' + n + '</div>').join('');
   for (let i = 0; i < firstWeekday; i++) calCells += '<div class="cal-day empty"></div>';
@@ -3179,50 +3308,32 @@ function openWageModal(wid) {
     const dateStr = w.period + '-' + String(d).padStart(2, '0');
     const state = att[dateStr] || (absSet.has(dateStr) ? 'absent' : '');
     const cls = state === 'work' ? ' cal-work' : state === 'absent' ? ' cal-absent' : state === 'overtime' ? ' cal-overtime' : '';
-    calCells += '<button class="cal-day' + cls + '" data-abs-day="' + d + '">' + d + '</button>';
+    const label = m + '月' + d + '日' + (ATT_LABEL[state] ? ' ' + ATT_LABEL[state] : '');
+    calCells += '<button class="cal-day' + cls + '" data-abs-day="' + d + '" aria-label="' + label + '" title="' + label + '">' + d + '</button>';
   }
   const pad = (7 - ((firstWeekday + daysInMonth) % 7)) % 7;
   for (let i = 0; i < pad; i++) calCells += '<div class="cal-day empty"></div>';
-  const total = Number(w.amount) || 0;
-  const paid = wagePaid(w);
-  const remain = Math.max(0, subtractMoney(total, paid));
-  const st = wageStatus(w);
-  const stBadge = st === 'paid' ? '<span class="badge badge-ok">已发</span>' : st === 'partial' ? '<span class="badge badge-info">部分发放</span>' : '<span class="badge badge-gray">待发</span>';
   // 发放记录列表
   const payments = (w.payments || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const payListHtml = payments.length
     ? payments.map(p => '<tr><td>' + esc(p.date) + '</td><td>' + fmtInt(p.amount) + '</td><td><input class="wage-note-input" type="text" data-note-pay="' + p.id + '" value="' + esc(p.note || '') + '" placeholder="添加备注"></td><td><button class="link-btn danger" data-del-wage-pay="' + p.id + '">删除</button></td></tr>').join('')
     : '<tr><td colspan="4" class="empty">暂无发放记录</td></tr>';
-  const remainderHint = st === 'paid'
-    ? '<div class="kv"><span>已全额发放</span><b>' + fmtInt(paid) + '</b></div>'
-    : '<div class="kv"><span>已发放</span><b>' + fmtInt(paid) + '</b></div>'
-      + (total > 0 ? '<div class="kv"><span>剩余待发</span><b>' + fmtInt(remain) + '</b></div>' : '');
-  const addPayHtml = (total <= 0)
-    ? '<p class="muted" style="font-size:12px">先补全工资金额后再登记发放。</p>'
-    : (remain <= 0
-      ? '<p class="muted" style="font-size:12px">工资已全额发放，无需继续登记。</p>'
-      : '<div class="form-grid" style="margin-top:10px">'
-        + '<label>发放金额 <input type="number" id="wage-pay-amount" min="0" step="1" inputmode="numeric" value="' + remain + '" placeholder="留空等于剩余待发"></label>'
-        + '<label>发放日期 <input type="date" id="wage-pay-date" value="' + todayStr() + '"></label>'
-        + '<label class="span2">备注 <input type="text" id="wage-pay-note"></label>'
-        + '</div>'
-        + '<button class="primary" id="btn-wage-pay-add">登记发放</button>');
   $('#modal').innerHTML =
     '<div class="modal-head"><h2>' + esc(empName(w.employeeId)) + ' · ' + esc(w.period) + ' 工资明细</h2><button class="modal-x" data-close>&times;</button></div>'
     + '<div class="kv"><span>工资金额</span><input type="number" id="wage-amount-edit" value="' + w.amount + '" min="0" step="1" style="width:120px"> <button class="ghost small" id="btn-wage-amount-save">保存</button></div>'
-    + '<div class="kv"><span>状态</span><b>' + stBadge + '</b></div>'
-    + remainderHint
+    + '<div class="kv"><span>状态</span><b id="wage-status">' + wageStatusBadge(w) + '</b></div>'
+    + '<div id="wage-remain">' + wageRemainHtml(w) + '</div>'
     + (unlinkedExp.length
       ? '<div class="kv" style="display:block"><span>发现 ' + unlinkedExp.length + ' 笔工资支出未计入发放（合计 ' + fmtInt(unlinkedSum) + '）<button class="link-btn" id="btn-wage-link-exp">计入发放</button></span></div>'
       : '')
-    + '<div class="kv"><span>打卡统计</span><b>出勤 ' + workDays + ' 天 · 缺勤 ' + absSet.size + ' 天 · 加班 ' + otDays + ' 天</b></div>'
+    + '<div class="kv"><span>打卡统计</span><b id="wage-cal-stats">出勤 ' + attStats.work + ' 天 · 缺勤 ' + attStats.absent + ' 天 · 加班 ' + attStats.overtime + ' 天</b></div>'
     + '<div class="kv" style="display:block"><span>点击日期切换：无 → 出勤 → 加班 → 缺勤 → 无</span>'
     + '<div class="cal-legend"><span><i class="work"></i>出勤</span><span><i class="overtime"></i>加班</span><span><i class="absent"></i>缺勤</span></div>'
     + '<div class="cal-grid" id="wage-abs-cal">' + calCells + '</div></div>'
     + '<div style="border-top:1px solid var(--border);margin:12px 0"></div>'
     + '<div class="sub-title">发放记录</div>'
     + '<table style="width:100%;margin:6px 0"><thead><tr><th style="text-align:left">日期</th><th style="text-align:left">金额</th><th style="text-align:left">备注</th><th></th></tr></thead><tbody>' + payListHtml + '</tbody></table>'
-    + addPayHtml
+    + '<div id="wage-pay-block">' + wagePayBlockHtml(w) + '</div>'
     + '<div style="margin-top:10px"><button class="ghost" id="btn-wage-del">删除工资单</button></div>';
   $('#modal-mask').classList.remove('hidden');
 }
@@ -3298,15 +3409,16 @@ $('#btn-export-xlsx').addEventListener('click', async () => {
   XLSX.utils.book_append_sheet(wb, ws4, '发票台账');
 
   // 工作表5：工资表
-  const r5 = [['月份', '员工', '金额(元)', '已发放(元)', '剩余(元)', '缺勤(天)', '状态']];
+  const r5 = [['月份', '员工', '金额(元)', '已发放(元)', '剩余(元)', '出勤(天)', '加班(天)', '缺勤(天)', '状态']];
   S.wages.filter(w => all || !m || w.period === m)
     .sort((a, b) => a.period.localeCompare(b.period) || empName(a.employeeId).localeCompare(empName(b.employeeId), 'zh'))
     .forEach(w => {
       const st = wageStatus(w);
-      r5.push([w.period, empName(w.employeeId), Math.round(Number(w.amount) || 0), Math.round(wagePaid(w)), Math.max(0, subtractMoney(Math.round(Number(w.amount) || 0), Math.round(wagePaid(w)))), absCount(w), st === 'paid' ? '已发' : st === 'partial' ? '部分发放' : '待发']);
+      const att = wageAttStats(w);
+      r5.push([w.period, empName(w.employeeId), Math.round(Number(w.amount) || 0), Math.round(wagePaid(w)), Math.max(0, subtractMoney(Math.round(Number(w.amount) || 0), Math.round(wagePaid(w)))), att.work, att.overtime, att.absent, st === 'paid' ? '已发' : st === 'partial' ? '部分发放' : '待发']);
     });
   const ws5 = XLSX.utils.aoa_to_sheet(r5);
-  ws5['!cols'] = [{ wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 8 }, { wch: 10 }];
+  ws5['!cols'] = [{ wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 10 }];
   XLSX.utils.book_append_sheet(wb, ws5, '工资表');
 
   try {
@@ -3468,9 +3580,28 @@ function dbRestore(data) {
   });
 }
 
+function renderBackupHint() {
+  const el = $('#backup-hint');
+  if (!el) return;
+  const last = Number(S.settings.lastBackupAt) || 0;
+  if (!last) {
+    el.textContent = '尚未备份过，建议立即导出备份';
+    el.style.color = 'var(--danger)';
+    return;
+  }
+  const days = Math.floor((Date.now() - last) / 86400000);
+  const d = new Date(last);
+  const dateStr = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  el.textContent = days >= 30 ? '上次备份 ' + dateStr + '，已 ' + days + ' 天未备份' : '上次备份：' + dateStr;
+  el.style.color = days >= 30 ? 'var(--warn)' : 'var(--muted)';
+}
+
 $('#btn-backup').addEventListener('click', async () => {
   try {
     await exportBackupFile('账本备份_' + todayStr() + '.json');
+    S.settings.lastBackupAt = Date.now();
+    await saveSetting('lastBackupAt', S.settings.lastBackupAt);
+    renderBackupHint();
     toast(isNativeApp() ? '备份已生成，可保存或分享' : '备份文件已下载');
   } catch (err) {
     const msg = String((err && err.message) || err);
@@ -3646,6 +3777,30 @@ async function importBackup(file) {
 // PWA：注册离线缓存，安装到手机桌面后可全屏、离线打开。
 if (!isNativeApp() && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('./sw.js').then(reg => {
+      if (reg.waiting) showUpdateBar(reg);
+      reg.addEventListener('updatefound', () => {
+        const nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', () => {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) showUpdateBar(reg);
+        });
+      });
+      setInterval(() => { reg.update().catch(() => {}); }, 3600000);
+    }).catch(() => {});
+    // 新版本接管后提示刷新（首次安装不提示）
+    if (hadController) navigator.serviceWorker.addEventListener('controllerchange', () => showUpdateBar());
   });
+}
+function showUpdateBar(reg) {
+  if (document.getElementById('update-bar')) return;
+  const bar = document.createElement('div');
+  bar.id = 'update-bar';
+  bar.innerHTML = '<span>发现新版本</span><button type="button">立即刷新</button>';
+  bar.querySelector('button').addEventListener('click', () => {
+    if (reg && reg.waiting) reg.waiting.postMessage('SKIP_WAITING');
+    setTimeout(() => location.reload(), 300);
+  });
+  document.body.appendChild(bar);
 }
