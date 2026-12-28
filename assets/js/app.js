@@ -2023,7 +2023,7 @@ function openBillModal(billId) {
 
   $('#modal').innerHTML =
     '<div class="modal-head"><h2>' + esc(custName(b.customerId)) + ' · ' + esc(b.period) + ' 账单</h2><button class="modal-x" data-close>&times;</button></div>'
-    + '<div class="kv"><span>应收</span><b>' + fmtInt(b.amount) + '</b></div>'
+    + '<div class="kv"><span>应收</span><b>' + fmtInt(b.amount) + ' <button class="link-btn" id="btn-edit-bill">修改</button></b></div>'
     + (Number(b.writeOff || 0) > 0 ? '<div class="kv"><span>减免</span><b class="muted">' + fmtInt(b.writeOff) + '</b></div>' : '')
     + '<div class="kv"><span>已收 / 待收</span><b>' + fmtInt(paidOf(b.id)) + ' / <span class="strong">' + fmtInt(st.remaining) + '</span></b></div>'
     + (st.overpaid > 0 ? '<div class="kv"><span>多收</span><b class="muted">' + fmtInt(st.overpaid) + '（收款合计超出应收）</b></div>' : '')
@@ -2250,6 +2250,10 @@ const handleModalClick = async e => {
     openBillModal(currentBillId);
     renderBills();
     toast('收款已登记，收入已计入记一笔');
+    return;
+  }
+  if (t.id === 'btn-edit-bill') {
+    if (currentBillId) openBillEditModal(currentBillId);
     return;
   }
   // 差额核销（抹零）：把剩余待收记为减免，账单置为已结清
