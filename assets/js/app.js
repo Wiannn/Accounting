@@ -28,6 +28,19 @@ function wageStatus(w) {
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const daysBetween = (from, to) => Math.floor((new Date(to) - new Date(from)) / 86400000);
 const stBadge = k => k === 'settled' ? 'ok' : k === 'partial' ? 'info' : 'warn';
+// 多行输入框随内容自动增高：内容换行后立即撑开，最多 200px 再内部滚动
+function autoGrow(el) {
+  if (!el) return;
+  const max = 200;
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, max) + 'px';
+  el.classList.toggle('over', el.scrollHeight > max);
+}
+function bindAutoGrow(el) {
+  if (!el) return;
+  autoGrow(el);
+  el.addEventListener('input', () => autoGrow(el));
+}
 
 // 工资支出与工资单发放互相同步：以 payment.expenseId 关联
 function refreshWagePaidDate(w) {
@@ -2719,6 +2732,8 @@ function openCustEdit(cid) {
   $('#bills-main').classList.add('hidden');
   $('#cust-detail').classList.add('hidden');
   $('#cust-edit').classList.remove('hidden');
+  // 页面显示后再计算高度，隐藏状态下 scrollHeight 为 0
+  bindAutoGrow($('#cust-business-edit'));
   syncMobileNav();
 }
 $('#cust-edit').addEventListener('click', handleModalClick);
@@ -2729,11 +2744,12 @@ function openAddCustModal() {
     '<div class="modal-head"><h2>添加客户</h2><button class="modal-x" data-close>&times;</button></div>'
     + '<div class="form-grid">'
     + '<label class="span2">客户名称 <input type="text" id="cust-name" placeholder="输入客户名称"></label>'
-    + '<label class="span2">业务 <input type="text" id="cust-business" placeholder="如：电梯件、垃圾袋、铁路件（可选）"></label>'
+    + '<label class="span2">业务 <textarea id="cust-business" class="auto-grow" rows="2" placeholder="如：电梯件、垃圾袋、铁路件（可选）"></textarea></label>'
     + '<label class="span2">现结 <textarea id="cust-pricing-cash" placeholder="填写现结收费情况"></textarea></label>'
     + '<label class="span2">月结 <textarea id="cust-pricing-monthly" placeholder="填写月结收费情况"></textarea></label>'
     + '</div>'
     + '<button class="primary" id="btn-add-cust">添加客户</button>';
+  bindAutoGrow($('#cust-business'));
   $('#modal-mask').classList.remove('hidden');
 }
 $('#btn-open-add-cust').addEventListener('click', openAddCustModal);

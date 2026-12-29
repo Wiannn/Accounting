@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=20261122">
 <title>公司记账</title>
   <link rel="icon" type="image/x-icon" href="assets/favicon.ico?v=20260521">
-<link rel="stylesheet" href="assets/css/app.css?v=107">
+<link rel="stylesheet" href="assets/css/app.css?v=108">
 </head>
 <body>
 <div id="app">
@@ -188,7 +188,7 @@
           <div class="form-grid">
             <label class="span2">客户名称 <input type="text" id="cust-rename" autocomplete="off"></label>
             <label class="span2">联系方式 <input type="text" id="cust-contact-edit" autocomplete="off"></label>
-            <label class="span2">业务 <input type="text" id="cust-business-edit" placeholder="如：电梯件、垃圾袋、铁路件"></label>
+            <label class="span2">业务 <textarea id="cust-business-edit" class="auto-grow" rows="2" placeholder="如：电梯件、垃圾袋、铁路件"></textarea></label>
             <label class="span2">现结 <textarea id="cust-pricing-cash-edit" placeholder="填写现结收费情况"></textarea></label>
             <label class="span2">月结 <textarea id="cust-pricing-monthly-edit" placeholder="填写月结收费情况"></textarea></label>
           </div>
@@ -281,6 +281,6 @@
 <div id="toast" class="hidden"></div>
 
 <script src="assets/js/ledger-core.js?v=140"></script>
-<script src="assets/js/app.js?v=174"></script>
+<script src="assets/js/app.js?v=176"></script>
 </body>
 </html>
