@@ -2744,7 +2744,7 @@ function openAddCustModal() {
     '<div class="modal-head"><h2>添加客户</h2><button class="modal-x" data-close>&times;</button></div>'
     + '<div class="form-grid">'
     + '<label class="span2">客户名称 <input type="text" id="cust-name" placeholder="输入客户名称"></label>'
-    + '<label class="span2">业务 <textarea id="cust-business" class="auto-grow" rows="2" placeholder="如：电梯件、垃圾袋、铁路件（可选）"></textarea></label>'
+    + '<label class="span2">业务 <textarea id="cust-business" class="auto-grow" rows="2" enterkeyhint="enter" placeholder="如：电梯件、垃圾袋、铁路件（可选）"></textarea></label>'
     + '<label class="span2">现结 <textarea id="cust-pricing-cash" placeholder="填写现结收费情况"></textarea></label>'
     + '<label class="span2">月结 <textarea id="cust-pricing-monthly" placeholder="填写月结收费情况"></textarea></label>'
     + '</div>'
