@@ -2149,6 +2149,7 @@ const handleModalClick = async e => {
     emp.name = name;
     emp.role = role;
     emp.active = $('#emp-edit-active').value === '1';
+    emp.lastActiveAt = Date.now();
     await dbPut('employees', emp);
     await loadState();
     closeModal();
@@ -3121,14 +3122,27 @@ let empDetailId = null;
 let empDetailYear = String(new Date().getFullYear());
 let wageOpenEmp = null;
 function wageEmpSort(a, b) {
-  // 离职排最下面，其余按职位、姓名排序
+  // 离职排最下面，其余按最近更新在前
   if (!!a.active !== !!b.active) return (b.active ? 1 : 0) - (a.active ? 1 : 0);
+  if ((b._at || 0) !== (a._at || 0)) return (b._at || 0) - (a._at || 0);
   const ai = ROLE_ORDER.indexOf(a.role);
   const bi = ROLE_ORDER.indexOf(b.role);
   const ar = ai < 0 ? ROLE_ORDER.length : ai;
   const br = bi < 0 ? ROLE_ORDER.length : bi;
   if (ar !== br) return ar - br;
   return (a.name || '').localeCompare(b.name || '', 'zh-CN');
+}
+// 员工最近活动时间：新增工资单或登记发放的时间，用于列表置顶
+function wageEmpActivity() {
+  const map = {};
+  S.wages.forEach(w => {
+    let at = Math.max(map[w.employeeId] || 0, Number(w.createdAt) || 0);
+    (w.payments || []).forEach(p => {
+      at = Math.max(at, Number(p.createdAt) || 0, Date.parse(p.date) || 0);
+    });
+    map[w.employeeId] = at;
+  });
+  return map;
 }
 const wageBadge = s => s === 'paid' ? '<span class="badge badge-ok">已发</span>' : s === 'partial' ? '<span class="badge badge-info">部分发放</span>' : '<span class="badge badge-gray">待发</span>';
 
@@ -3148,12 +3162,16 @@ function renderWageList() {
   const list = S.wages;
   const groups = {};
   list.forEach(w => { (groups[w.employeeId] = groups[w.employeeId] || []).push(w); });
-  const emps = Object.keys(groups).map(id => S.employees.find(e2 => e2.id === id) || { id, name: empName(id) || '未命名员工', role: '', active: true })
-    .filter(e2 => {
-      if (wageActiveOnly && !e2.active) return false;
-      if (wageSearch && !String(e2.name || '').toLowerCase().includes(wageSearch)) return false;
-      return true;
-    });
+  const activity = wageEmpActivity();
+  const emps = Object.keys(groups).map(id => {
+    const src = S.employees.find(e2 => e2.id === id) || { id, name: empName(id) || '未命名员工', role: '', active: true };
+    const at = Math.max(activity[id] || 0, Number(src.lastActiveAt) || 0, Number(src.createdAt) || 0);
+    return Object.assign({}, src, { _at: at });
+  }).filter(e2 => {
+    if (wageActiveOnly && !e2.active) return false;
+    if (wageSearch && !String(e2.name || '').toLowerCase().includes(wageSearch)) return false;
+    return true;
+  });
   emps.sort(wageEmpSort);
   const emptyText = (wageSearch || wageActiveOnly) ? '没有匹配的员工' : '暂无工资单';
   $('#wage-list').innerHTML = emps.map(e2 => {
