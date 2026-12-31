@@ -38,8 +38,11 @@ function autoGrow(el) {
 }
 function bindAutoGrow(el) {
   if (!el) return;
+  if (!el._agBound) {
+    el._agBound = true;
+    el.addEventListener('input', () => autoGrow(el));
+  }
   autoGrow(el);
-  el.addEventListener('input', () => autoGrow(el));
 }
 
 // 工资支出与工资单发放互相同步：以 payment.expenseId 关联
@@ -2734,7 +2737,7 @@ function openCustEdit(cid) {
   $('#cust-detail').classList.add('hidden');
   $('#cust-edit').classList.remove('hidden');
   // 页面显示后再计算高度，隐藏状态下 scrollHeight 为 0
-  bindAutoGrow($('#cust-business-edit'));
+  ['#cust-business-edit', '#cust-pricing-cash-edit', '#cust-pricing-monthly-edit'].forEach(s => bindAutoGrow($(s)));
   syncMobileNav();
 }
 $('#cust-edit').addEventListener('click', handleModalClick);
@@ -2746,11 +2749,11 @@ function openAddCustModal() {
     + '<div class="form-grid">'
     + '<label class="span2">客户名称 <input type="text" id="cust-name" placeholder="输入客户名称"></label>'
     + '<label class="span2">业务 <textarea id="cust-business" class="auto-grow" rows="2" enterkeyhint="enter" placeholder="如：电梯件、垃圾袋、铁路件（可选）"></textarea></label>'
-    + '<label class="span2">现结 <textarea id="cust-pricing-cash" placeholder="填写现结收费情况"></textarea></label>'
-    + '<label class="span2">月结 <textarea id="cust-pricing-monthly" placeholder="填写月结收费情况"></textarea></label>'
+    + '<label class="span2">现结 <textarea id="cust-pricing-cash" class="auto-grow" rows="2" placeholder="填写现结收费情况"></textarea></label>'
+    + '<label class="span2">月结 <textarea id="cust-pricing-monthly" class="auto-grow" rows="2" placeholder="填写月结收费情况"></textarea></label>'
     + '</div>'
     + '<button class="primary" id="btn-add-cust">添加客户</button>';
-  bindAutoGrow($('#cust-business'));
+  ['#cust-business', '#cust-pricing-cash', '#cust-pricing-monthly'].forEach(s => bindAutoGrow($(s)));
   $('#modal-mask').classList.remove('hidden');
 }
 $('#btn-open-add-cust').addEventListener('click', openAddCustModal);
