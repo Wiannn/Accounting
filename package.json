@@ -1,6 +1,6 @@
 {
   "name": "company-ledger",
-  "version": "1.0.13",
+  "version": "1.0.14",
   "private": true,
   "description": "公司记账离线安卓应用",
   "scripts": {
@@ -12,6 +12,7 @@
     "@capacitor/android": "7.6.10",
     "@capacitor/core": "7.6.10",
     "@capacitor/filesystem": "7.1.9",
+    "@capacitor/keyboard": "7.0.6",
     "@capacitor/share": "7.0.4"
   },
   "devDependencies": {

@@ -2383,10 +2383,36 @@ function syncBodyScrollLock() {
   if (el) new MutationObserver(syncBodyScrollLock).observe(el, { attributes: true, attributeFilter: ['class'] });
 });
 
-/* 手机软键盘：抽屉高度跟随可视视口，聚焦的输入框自动滚到可见位置 */
+/* 软键盘：--vvh 为可视视口高度，--kbh 为键盘高度
+   安卓开启边到边后系统不再缩放 WebView，visualViewport 也不会随键盘收缩，
+   因此 APK 内的键盘高度必须由 Capacitor Keyboard 插件上报；网页端则回退到 visualViewport */
+function keyboardHeight() {
+  const v = parseFloat(document.documentElement.style.getPropertyValue('--kbh'));
+  return Number.isFinite(v) ? v : 0;
+}
+function visibleHeight() {
+  const vv = window.visualViewport;
+  return Math.min((vv && vv.height) || window.innerHeight, window.innerHeight) - keyboardHeight();
+}
 function syncViewportHeight() {
   const h = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
   document.documentElement.style.setProperty('--vvh', Math.round(h) + 'px');
+}
+// 输入框被键盘挡住时才滚到可见区中间，避免每次聚焦都跳一下
+function scrollFieldIntoView(el) {
+  if (!el || !document.contains(el)) return;
+  syncViewportHeight();
+  const box = el.getBoundingClientRect();
+  const visible = visibleHeight();
+  if (box.bottom > visible - 12 || box.top < 8) {
+    try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) { el.scrollIntoView(); }
+  }
+}
+function setKeyboardHeight(px) {
+  const h = Math.max(0, Math.round(Number(px) || 0));
+  document.documentElement.style.setProperty('--kbh', h + 'px');
+  document.body.classList.toggle('kb-open', h > 0);
+  if (h > 0) setTimeout(() => scrollFieldIntoView(document.activeElement), 120);
 }
 syncViewportHeight();
 if (window.visualViewport) {
@@ -2398,18 +2424,21 @@ window.addEventListener('orientationchange', () => setTimeout(syncViewportHeight
 document.addEventListener('focusin', e => {
   const el = e.target;
   if (!el || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
-  const mask = $('#modal-mask');
-  if (!mask || mask.classList.contains('hidden') || !mask.contains(el)) return;
-  setTimeout(() => {
-    syncViewportHeight();
-    const box = el.getBoundingClientRect();
-    const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
-    // 输入框已被键盘挡住时才滚动，避免每次聚焦都跳一下
-    if (box.bottom > vh - 12 || box.top < 8) {
-      try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) { el.scrollIntoView(); }
-    }
-  }, 300);
+  setTimeout(() => scrollFieldIntoView(el), 300);
 });
+(function bindNativeKeyboard() {
+  const P = window.Capacitor && window.Capacitor.Plugins;
+  const kb = P && P.Keyboard;
+  if (!kb || !kb.addListener) return;
+  const onShow = info => setKeyboardHeight(info && info.keyboardHeight);
+  const onHide = () => setKeyboardHeight(0);
+  try {
+    kb.addListener('keyboardWillShow', onShow);
+    kb.addListener('keyboardDidShow', onShow);
+    kb.addListener('keyboardWillHide', onHide);
+    kb.addListener('keyboardDidHide', onHide);
+  } catch (_) {}
+})();
 syncBodyScrollLock();
 
 const handleModalClick = async e => {

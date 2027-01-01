@@ -225,11 +225,15 @@ body.cat-drag-mode #cat-manage{touch-action:none}
 #modal{background:#fff;border-radius:var(--radius-l);padding:20px 22px;width:100%;max-width:560px;max-height:85vh;overflow:auto;box-shadow:var(--shadow-elevated)}
 /* 记一笔：右侧滑出抽屉 */
 #modal-mask.drawer-mode{align-items:stretch;justify-content:flex-end;padding:0;background:rgba(22,22,26,.45)}
-#modal-mask.drawer-mode #modal{width:min(420px,100%);max-width:none;max-height:none;height:var(--vvh,100%);border-radius:0;padding:calc(14px + env(safe-area-inset-top,0px)) 22px calc(22px + env(safe-area-inset-bottom,0px));transform:translateX(100%);transition:transform .26s cubic-bezier(.32,.72,0,1);box-shadow:-8px 0 24px rgba(0,0,0,.12)}
+#modal-mask.drawer-mode #modal{width:min(420px,100%);max-width:none;max-height:none;height:calc(var(--vvh,100%) - var(--kbh,0px));border-radius:0;padding:calc(14px + env(safe-area-inset-top,0px)) 22px calc(22px + env(safe-area-inset-bottom,0px));transform:translateX(100%);transition:transform .26s cubic-bezier(.32,.72,0,1);box-shadow:-8px 0 24px rgba(0,0,0,.12)}
 #modal-mask.drawer-mode.open #modal{transform:translateX(0)}
 /* 软键盘弹出时抽屉高度跟随可视视口（--vvh），输入框才有空间滚进视野 */
 /* 软键盘：抽屉高度取可视视口，见上方 height:var(--vvh) */
 #modal-mask.drawer-mode #modal{overscroll-behavior:contain}
+/* 软键盘弹起：--kbh 由 Capacitor Keyboard 插件上报（安卓边到边模式下系统不会缩放 WebView），页面与弹窗统一让出键盘高度 */
+body.kb-open #main{padding-bottom:calc(var(--kbh,0px) + 16px)}
+body.kb-open #modal-mask:not(.drawer-mode){padding-bottom:calc(var(--kbh,0px) + 12px)}
+body.kb-open #modal-mask:not(.drawer-mode) #modal{max-height:calc(var(--vvh,100vh) - var(--kbh,0px) - 24px)}
 
 
 

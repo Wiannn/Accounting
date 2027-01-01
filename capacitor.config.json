@@ -5,5 +5,11 @@
   "android": {
     "allowMixedContent": false,
     "adjustMarginsForEdgeToEdge": "auto"
+  },
+  "plugins": {
+    "Keyboard": {
+      "resize": "none",
+      "style": "light"
+    }
   }
 }
