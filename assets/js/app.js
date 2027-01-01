@@ -1786,6 +1786,26 @@ function openBillForm() {
 }
 
 // 把一个已存在的原生 <select> 改造成 cust-pick 风格的下拉
+// 下拉弹层按可用空间展开：下方不够时向上翻，并临时放开容器的 overflow，避免被弹窗裁掉
+function clearPickOverflow() {
+  $$('.pick-open').forEach(el => el.classList.remove('pick-open'));
+}
+function placePickPop(btn, pop) {
+  const r = btn.getBoundingClientRect();
+  const vh = window.innerHeight || document.documentElement.clientHeight;
+  let p = btn.parentElement;
+  while (p && p !== document.body) {
+    const cs = getComputedStyle(p);
+    if (/(auto|scroll|hidden)/.test(cs.overflowY)) { p.classList.add('pick-open'); break; }
+    p = p.parentElement;
+  }
+  const gap = 16;
+  const spaceBelow = vh - r.bottom - gap;
+  const spaceAbove = r.top - gap;
+  const up = spaceBelow < 208 && spaceAbove > spaceBelow;
+  pop.classList.toggle('up', up);
+  pop.style.maxHeight = Math.max(96, Math.min(320, up ? spaceAbove : spaceBelow)) + 'px';
+}
 function pickifySelect(selectEl, opts) {
   if (!selectEl || selectEl._pickified) return null;
   // 如果 select 已经在 cust-pick wrapper 里（比如 initCustPick 处理过的），跳过
@@ -1837,7 +1857,13 @@ function pickifySelect(selectEl, opts) {
   btn.addEventListener('click', e => {
     e.stopPropagation();
     renderPop();
-    pop.classList.toggle('hidden');
+    if (pop.classList.contains('hidden')) {
+      pop.classList.remove('hidden');
+      placePickPop(btn, pop);
+    } else {
+      pop.classList.add('hidden');
+      clearPickOverflow();
+    }
   });
 
   pop.addEventListener('click', e => {
@@ -1847,6 +1873,7 @@ function pickifySelect(selectEl, opts) {
     selectEl.value = item.dataset.v;
     selectEl.dispatchEvent(new Event('change', { bubbles: true }));
     pop.classList.add('hidden');
+    clearPickOverflow();
   });
 
   // 劫持 .value setter —— 让 JS 代码直接改 select.value 时按钮文字也自动刷新
@@ -1879,7 +1906,17 @@ function initCustPick(cfg) {
       '<div class="cust-pick-item' + (o.value === sel.value ? ' active' : '') + '" data-v="' + esc(o.value) + '">' + esc(o.textContent) + '</div>'
     ).join('') || '<div class="cust-pick-empty">暂无客户</div>';
   };
-  btn.addEventListener('click', e => { e.stopPropagation(); renderPop(); pop.classList.toggle('hidden'); });
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    renderPop();
+    if (pop.classList.contains('hidden')) {
+      pop.classList.remove('hidden');
+      placePickPop(btn, pop);
+    } else {
+      pop.classList.add('hidden');
+      clearPickOverflow();
+    }
+  });
   pop.addEventListener('click', e => {
     const item = e.target.closest('[data-v]');
     if (!item) return;
@@ -1888,6 +1925,7 @@ function initCustPick(cfg) {
     sync();
     sel.dispatchEvent(new Event('change', { bubbles: true }));
     pop.classList.add('hidden');
+    clearPickOverflow();
   });
   sync();
 }
@@ -1895,7 +1933,10 @@ function initBillCustPick() {
   initCustPick({ select: '#bill3-customer', btn: '#bill3-cust-btn', pop: '#bill3-cust-pop', label: '#bill3-cust-label', placeholder: '选择客户' });
 }
 document.addEventListener('click', e => {
-  if (!e.target.closest('.cust-pick')) $$('.cust-pick-pop').forEach(p => p.classList.add('hidden'));
+  if (!e.target.closest('.cust-pick')) {
+    $$('.cust-pick-pop').forEach(p => p.classList.add('hidden'));
+    clearPickOverflow();
+  }
 });
 
 async function saveBill3() {
@@ -4049,6 +4090,23 @@ function openImportPreview(result) {
   });
 }
 
+// 导入说明气泡：点灰色问号展开，点空白处收起
+$('#btn-import-hint').addEventListener('click', e => {
+  e.stopPropagation();
+  const pop = $('#import-hint-pop');
+  const willOpen = pop.classList.contains('hidden');
+  pop.classList.toggle('hidden', !willOpen);
+  e.currentTarget.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+});
+document.addEventListener('click', e => {
+  if (e.target.closest('#import-hint-pop') || e.target.closest('#btn-import-hint')) return;
+  const pop = $('#import-hint-pop');
+  const btn = $('#btn-import-hint');
+  if (pop && !pop.classList.contains('hidden')) {
+    pop.classList.add('hidden');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+});
 $('#btn-import-xlsx').addEventListener('click', () => $('#import-xlsx-file').click());
 $('#import-xlsx-file').addEventListener('change', e => {
   const file = e.target.files[0];
