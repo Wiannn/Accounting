@@ -198,10 +198,12 @@ body.modal-open{overflow:hidden}
 .mini-manage svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .mini-manage:hover{border-color:var(--primary);color:var(--primary)}
 .mini-manage:active{transform:scale(.97);background:var(--press)}
-/* 分类管理页：覆盖在记一笔抽屉之上的整页视图 */
-#cat-manage{position:fixed;inset:0;z-index:75;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(12px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px))}
+/* 分类管理页：覆盖在记一笔抽屉之上的整页视图。
+   标题固定、列表单独滚动（不用 position:sticky，避免安卓 WebView 里 sticky 元素被重绘到列表中间造成穿模） */
+#cat-manage{position:fixed;inset:0;z-index:75;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;isolation:isolate;transform:translateZ(0);padding:calc(12px + env(safe-area-inset-top,0px)) 16px 0}
 @media (min-width:900px){#cat-manage{padding-left:max(24px,calc((100vw - 720px)/2));padding-right:max(24px,calc((100vw - 720px)/2))}}
-.cat-manage-head{position:sticky;top:0;z-index:2;background:var(--bg);padding:2px 0 10px;margin-bottom:4px;justify-content:flex-start;gap:10px}
+#cat-manage-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+.cat-manage-head{position:static;background:transparent;flex:0 0 auto;padding:2px 0 10px;margin-bottom:4px;justify-content:flex-start;gap:10px}
 .cat-manage-head h1{font-size:18px}
 .cat-add-row{display:flex;gap:8px;margin-bottom:14px}
 .cat-add-row input{flex:1;min-width:0}
@@ -247,7 +249,7 @@ body.cat-drag-mode #cat-manage{touch-action:none}
 #modal-mask.drawer-mode #modal{overscroll-behavior:contain}
 /* 软键盘弹起：--kbh 由 Capacitor Keyboard 插件上报（安卓边到边模式下系统不会缩放 WebView），页面与弹窗统一让出键盘高度 */
 body.kb-open #main{padding-bottom:calc(var(--kbh,0px) + 16px)}
-body.kb-open #cat-manage{padding-bottom:calc(var(--kbh,0px) + 24px)}
+body.kb-open #cat-manage-body{padding-bottom:calc(var(--kbh,0px) + 24px)}
 body.kb-open #modal-mask:not(.drawer-mode){padding-bottom:calc(var(--kbh,0px) + 12px)}
 body.kb-open #modal-mask:not(.drawer-mode) #modal{max-height:calc(var(--vvh,100vh) - var(--kbh,0px) - 24px)}
 
