@@ -184,6 +184,29 @@ body.modal-open{overflow:hidden}
 .cust-pick-empty{padding:12px 10px;font-size:13px;color:var(--muted);text-align:center}
 .cust-pick-btn.is-disabled,.cust-pick-btn:disabled{background:var(--gray-bg);color:var(--muted);cursor:not-allowed;border-color:var(--border)}
 .mini-plus{width:34px;height:34px;flex:0 0 auto;border:1px solid var(--border);border-radius:var(--radius-m);background:#fff;color:var(--primary);font-size:18px;line-height:1;cursor:pointer}
+.mini-manage{height:34px;flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;padding:0 9px;border:1px solid var(--border);border-radius:var(--radius-m);background:#fff;color:var(--text);font-size:12px;line-height:1;cursor:pointer;white-space:nowrap}
+.mini-manage svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mini-manage:hover{border-color:var(--primary);color:var(--primary)}
+.mini-manage:active{transform:scale(.97);background:var(--press)}
+/* 分类管理页：覆盖在记一笔抽屉之上的整页视图 */
+#cat-manage{position:fixed;inset:0;z-index:75;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(12px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px))}
+@media (min-width:900px){#cat-manage{padding-left:max(24px,calc((100vw - 720px)/2));padding-right:max(24px,calc((100vw - 720px)/2))}}
+.cat-manage-head{position:sticky;top:0;z-index:2;background:var(--bg);padding:2px 0 10px;margin-bottom:4px;justify-content:flex-start;gap:10px}
+.cat-manage-head h1{font-size:18px}
+.cat-add-row{display:flex;gap:8px;margin-bottom:14px}
+.cat-add-row input{flex:1;min-width:0}
+.cat-row{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--border);border-radius:var(--radius-m);padding:11px 12px;margin-bottom:8px;box-shadow:var(--shadow-1)}
+.cat-row-main{flex:1;min-width:0}
+.cat-row-name{font-size:14px;font-weight:500;overflow-wrap:anywhere}
+.cat-row-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.cat-rename-input{flex:1;min-width:0}
+.cat-del-panel{background:var(--panel);border:1px solid rgba(206,58,58,.35);border-radius:var(--radius-m);padding:12px 14px;margin:-2px 0 10px;font-size:13px}
+.cat-del-panel p{color:var(--muted);font-size:12px;margin-bottom:10px;line-height:1.6}
+.cat-del-opt{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13px;color:var(--text);flex-direction:row}
+.cat-del-opt input[type=radio]{width:16px;height:16px;flex:0 0 auto;accent-color:var(--primary)}
+.cat-del-target{width:100%;margin:6px 0 10px}
+.cat-del-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.cat-del-foot .danger-btn{background:var(--danger);color:#fff;border:none;border-radius:var(--radius-m);padding:8px 16px;font-size:13px;cursor:pointer}
 #modal{background:#fff;border-radius:var(--radius-l);padding:20px 22px;width:100%;max-width:560px;max-height:85vh;overflow:auto;box-shadow:var(--shadow-elevated)}
 /* 记一笔：右侧滑出抽屉 */
 #modal-mask.drawer-mode{align-items:stretch;justify-content:flex-end;padding:0;background:rgba(22,22,26,.45)}

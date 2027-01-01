@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=20261122">
 <title>公司记账</title>
   <link rel="icon" type="image/x-icon" href="assets/favicon.ico?v=20260521">
-<link rel="stylesheet" href="assets/css/app.css?v=109">
+<link rel="stylesheet" href="assets/css/app.css?v=110">
 </head>
 <body>
 <div id="app">
@@ -107,6 +107,13 @@
         <div id="stats-body"></div>
       </div>
       <button id="fab-add" title="记一笔">+</button>
+      <div id="cat-manage" class="hidden">
+        <div class="page-head cat-manage-head">
+          <button class="ghost back-btn" id="btn-cat-manage-back" title="返回">‹</button>
+          <h1 id="cat-manage-title">分类管理</h1>
+        </div>
+        <div id="cat-manage-body"></div>
+      </div>
     </section>
 
     <!-- 记一笔弹窗：支出 / 现结收入 -->
@@ -122,7 +129,7 @@
           <option value="车队">车队</option>
           <option value="工资">工资</option>
         </select></div>
-        <div id="wrap-subcategory" class="field">子分类 <span class="sub-pick"><select id="tx-category"></select><button type="button" id="btn-add-sub" class="mini-plus" title="新增子分类">+</button></span></div>
+        <div id="wrap-subcategory" class="field">子分类 <span class="sub-pick"><select id="tx-category"></select><button type="button" id="btn-manage-sub" class="mini-manage" title="管理子分类"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>管理</span></button></span></div>
         <div id="wrap-tx-driver" class="field hidden">司机 <select id="tx-driver"></select></div>
         <div id="wrap-tx-employee" class="field hidden">员工 <span class="cust-pick">
           <button type="button" class="cust-pick-btn" id="tx-emp-btn"><span id="tx-emp-label">选择员工</span><span class="cust-pick-caret">▾</span></button>
@@ -135,7 +142,7 @@
           <div class="cust-pick-pop hidden" id="inc-cust-pop"></div>
           <select id="inc-customer" class="hidden"></select>
         </span></div>
-        <div id="wrap-inc-type" class="field hidden">费用类型 <span class="sub-pick"><select id="inc-type"></select><button type="button" id="btn-add-inc-type" class="mini-plus" title="新增费用类型">+</button></span></div>
+        <div id="wrap-inc-type" class="field hidden">费用类型 <span class="sub-pick"><select id="inc-type"></select><button type="button" id="btn-manage-inc-type" class="mini-manage" title="管理费用类型"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>管理</span></button></span></div>
         <label id="wrap-tx-date" class="field">日期 <input type="date" id="tx-date"></label>
         <label class="field">金额（元） <input type="number" id="tx-amount" min="0.01" step="0.01" inputmode="decimal"></label>
         <label class="field span2">备注 <input type="text" id="tx-note" autocomplete="off"></label>
@@ -281,6 +288,6 @@
 <div id="toast" class="hidden"></div>
 
 <script src="assets/js/ledger-core.js?v=140"></script>
-<script src="assets/js/app.js?v=179"></script>
+<script src="assets/js/app.js?v=180"></script>
 </body>
 </html>

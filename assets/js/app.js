@@ -1356,43 +1356,185 @@ function driverOptions(selected) {
   return html;
 }
 
-/* ---------- 自定义支出子分类 ---------- */
-let subcatGroup = '';
-function openSubcatModal() {
-  const g = $('#tx-group').value;
-  if (!g) { toast('请先选择主分类'); return; }
-  subcatGroup = g;
-  $('#subcat-modal').innerHTML =
-    '<div class="modal-head"><h2>新增分类 · ' + esc(g) + '</h2><button class="modal-x" id="btn-subcat-x">&times;</button></div>'
-    + '<label style="display:block">分类名称<input type="text" id="subcat-name" autocomplete="off" placeholder="例如：叉车维修" style="width:100%;margin-top:6px"></label>'
-    + '<div class="modal-foot"><button class="ghost" id="btn-subcat-cancel">取消</button><button class="primary" id="btn-subcat-save">保存</button></div>';
-  $('#subcat-mask').classList.remove('hidden');
-  $('#btn-subcat-x').addEventListener('click', closeSubcatModal);
-  $('#btn-subcat-cancel').addEventListener('click', closeSubcatModal);
-  $('#btn-subcat-save').addEventListener('click', saveSubcat);
-  $('#subcat-name').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveSubcat(); } });
+/* ---------- 子分类 / 费用类型管理页 ---------- */
+const CAT_UNCATEGORIZED = '未分类';
+let catKind = 'expense';   // expense 子分类 / income 费用类型
+let catGroup = '';         // 支出时对应的主分类
+let catEditing = '';       // 正在改名的分类
+let catDeleting = '';      // 正在确认删除的分类
+
+function catList() {
+  return catKind === 'expense' ? (S.settings.catGroups[catGroup] || []) : (S.settings.incomeFees || []);
 }
-function closeSubcatModal() {
-  $('#subcat-mask').classList.add('hidden');
-  $('#subcat-modal').innerHTML = '';
+// 该分类下已关联的账目笔数（支出看 sub，收入看 type）
+function catRecordCount(name) {
+  return catKind === 'expense'
+    ? S.expenses.filter(e => e.category === catGroup && e.sub === name).length
+    : S.incomes.filter(i => i.type === name).length;
 }
-async function saveSubcat() {
-  const name = ($('#subcat-name').value || '').trim();
-  const g = subcatGroup;
-  if (!name) { toast('请输入分类名称'); return; }
-  const list = S.settings.catGroups[g] || [];
-  if (list.includes(name)) { toast('该分类已存在'); return; }
-  S.settings.catGroups[g] = list.concat([name]);
-  await saveSetting('catGroups', S.settings.catGroups);
-  renderTxSubs();
-  $('#tx-category').value = name;
-  closeSubcatModal();
-  toast('已新增分类：' + name);
+function catMetaValue(nextList) {
+  return catKind === 'expense'
+    ? Object.assign({}, S.settings.catGroups, { [catGroup]: nextList })
+    : nextList;
 }
+function catMetaKey() { return catKind === 'expense' ? 'catGroups' : 'incomeFees'; }
+function catUntouchedRecords(name, dest) {
+  return catKind === 'expense'
+    ? S.expenses.filter(e => e.category === catGroup && e.sub === name).map(e => Object.assign({}, e, { sub: dest }))
+    : S.incomes.filter(i => i.type === name).map(i => Object.assign({}, i, { type: dest }));
+}
+
+function openCatManage(kind, group) {
+  catKind = kind;
+  catGroup = kind === 'expense' ? (group || '') : '';
+  catEditing = '';
+  catDeleting = '';
+  $('#cat-manage').classList.remove('hidden');
+  renderCatManage();
+}
+function closeCatManage() {
+  catEditing = '';
+  catDeleting = '';
+  $('#cat-manage').classList.add('hidden');
+  if ($('#tx-category')) renderTxSubs();
+  if ($('#inc-type')) renderIncTypes();
+}
+function catDelPanelHtml(name, n) {
+  const others = catList().filter(x => x !== name);
+  if (!n) {
+    return '<div class="cat-del-panel"><p>「' + esc(name) + '」名下暂无账目，可直接删除。</p>'
+      + '<div class="cat-del-foot"><button class="ghost small" data-cat-del-cancel="1">取消</button>'
+      + '<button class="danger-btn" data-cat-del-confirm="1">确认删除</button></div></div>';
+  }
+  return '<div class="cat-del-panel">'
+    + '<p>「' + esc(name) + '」名下有 ' + n + ' 笔账目，删除分类后这些账目：</p>'
+    + '<label class="cat-del-opt"><input type="radio" name="cat-del-mode" value="clear" checked> 保留记录，改为「未分类」</label>'
+    + '<label class="cat-del-opt"><input type="radio" name="cat-del-mode" value="move"' + (others.length ? '' : ' disabled') + '> 移动到其他分类'
+    + (others.length ? '' : '（没有其他分类可选）') + '</label>'
+    + '<select class="cat-del-target" id="cat-del-target"' + (others.length ? '' : ' disabled') + '>'
+    + (others.map(x => '<option value="' + esc(x) + '">' + esc(x) + '</option>').join('') || '<option value="">无可用分类</option>')
+    + '</select>'
+    + '<div class="cat-del-foot"><button class="ghost small" data-cat-del-cancel="1">取消</button>'
+    + '<button class="danger-btn" data-cat-del-confirm="1">确认删除</button></div></div>';
+}
+function renderCatManage() {
+  const isExp = catKind === 'expense';
+  const list = catList();
+  $('#cat-manage-title').textContent = isExp ? (catGroup || '') + ' · 子分类管理' : '费用类型管理';
+  const rows = list.map(name => {
+    if (name === catEditing) {
+      return '<div class="cat-row">'
+        + '<input type="text" class="cat-rename-input" id="cat-rename-input" value="' + esc(name) + '" autocomplete="off">'
+        + '<button class="link-btn" data-cat-rename-save="' + esc(name) + '">保存</button>'
+        + '<button class="link-btn" data-cat-rename-cancel="1">取消</button></div>';
+    }
+    const n = catRecordCount(name);
+    return '<div class="cat-row">'
+      + '<div class="cat-row-main"><div class="cat-row-name">' + esc(name) + '</div>'
+      + '<div class="cat-row-sub">' + (n ? n + ' 笔账目' : '暂无账目') + '</div></div>'
+      + '<button class="link-btn" data-cat-rename="' + esc(name) + '">改名</button>'
+      + '<button class="link-btn danger" data-cat-del="' + esc(name) + '">删除</button></div>'
+      + (name === catDeleting ? catDelPanelHtml(name, n) : '');
+  }).join('');
+  $('#cat-manage-body').innerHTML =
+    '<div class="cat-add-row"><input type="text" id="cat-add-input" autocomplete="off" placeholder="输入新' + (isExp ? '子分类' : '费用类型') + '名称">'
+    + '<button class="primary small" id="btn-cat-add">添加</button></div>'
+    + '<p class="panel-desc">共 ' + list.length + ' 个' + (isExp ? '子分类' : '费用类型') + '。改名会同步已有账目；删除时可保留为「未分类」或移动到其他分类。</p>'
+    + (rows || '<div class="empty">还没有分类，先在上方添加</div>');
+}
+async function catAdd(name) {
+  const nextList = catList().concat([name]);
+  const key = catMetaKey();
+  const value = catMetaValue(nextList);
+  await dbAtomicWrite(['meta'], tx => tx.objectStore('meta').put({ id: key, value: value }));
+  await loadState();
+  renderCatManage();
+  toast('已添加：' + name);
+}
+async function catRename(oldName, newName) {
+  if (!newName) { toast('名称不能为空'); return; }
+  if (newName === CAT_UNCATEGORIZED) { toast('「未分类」是系统保留名称'); return; }
+  if (newName !== oldName && catList().includes(newName)) { toast('该分类已存在'); return; }
+  catEditing = '';
+  if (newName === oldName) { renderCatManage(); return; }
+  const nextList = catList().map(x => x === oldName ? newName : x);
+  const touched = catUntouchedRecords(oldName, newName);
+  const key = catMetaKey();
+  const value = catMetaValue(nextList);
+  await dbAtomicWrite(['expenses', 'incomes', 'meta'], tx => {
+    touched.forEach(r => tx.objectStore(catKind === 'expense' ? 'expenses' : 'incomes').put(r));
+    tx.objectStore('meta').put({ id: key, value: value });
+  });
+  await loadState();
+  renderCatManage();
+  toast('已改名为：' + newName);
+}
+async function catDelete(name, mode, target) {
+  if (mode === 'move' && !target) { toast('请选择要移动到的分类'); return; }
+  const dest = mode === 'move' ? target : CAT_UNCATEGORIZED;
+  const count = catRecordCount(name);
+  const nextList = catList().filter(x => x !== name);
+  const touched = catUntouchedRecords(name, dest);
+  const key = catMetaKey();
+  const value = catMetaValue(nextList);
+  catDeleting = '';
+  await dbAtomicWrite(['expenses', 'incomes', 'meta'], tx => {
+    touched.forEach(r => tx.objectStore(catKind === 'expense' ? 'expenses' : 'incomes').put(r));
+    tx.objectStore('meta').put({ id: key, value: value });
+  });
+  await loadState();
+  renderCatManage();
+  toast(count ? '已删除，' + count + ' 笔账目改为「' + dest + '」' : '已删除：' + name);
+}
+async function catAddFromInput() {
+  const input = $('#cat-add-input');
+  const name = (input ? input.value : '').trim();
+  if (!name) { toast('请输入名称'); return; }
+  if (name === CAT_UNCATEGORIZED) { toast('「未分类」是系统保留名称'); return; }
+  if (catList().includes(name)) { toast('该分类已存在'); return; }
+  await catAdd(name);
+}
+$('#cat-manage').addEventListener('click', async e => {
+  const t = e.target;
+  if (t.closest('#btn-cat-manage-back')) { closeCatManage(); return; }
+  if (t.id === 'btn-cat-add') { await catAddFromInput(); return; }
+  if (t.dataset.catRename) {
+    catEditing = t.dataset.catRename; catDeleting = '';
+    renderCatManage();
+    const el = $('#cat-rename-input');
+    if (el) { el.focus(); el.select(); }
+    return;
+  }
+  if (t.dataset.catRenameCancel) { catEditing = ''; renderCatManage(); return; }
+  if (t.dataset.catRenameSave) {
+    const input = $('#cat-rename-input');
+    await catRename(t.dataset.catRenameSave, (input ? input.value : '').trim());
+    return;
+  }
+  if (t.dataset.catDel) { catDeleting = t.dataset.catDel; catEditing = ''; renderCatManage(); return; }
+  if (t.dataset.catDelCancel) { catDeleting = ''; renderCatManage(); return; }
+  if (t.dataset.catDelConfirm) {
+    if (!catDeleting) return;
+    const hasRecords = catRecordCount(catDeleting) > 0;
+    const checked = $('input[name=cat-del-mode]:checked');
+    const mode = hasRecords ? ((checked && checked.value) || 'clear') : 'clear';
+    const targetEl = $('#cat-del-target');
+    await catDelete(catDeleting, mode, targetEl ? targetEl.value : '');
+    return;
+  }
+});
+$('#cat-manage').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  if (e.target.id === 'cat-add-input') { e.preventDefault(); catAddFromInput(); }
+  if (e.target.id === 'cat-rename-input') {
+    e.preventDefault();
+    catRename(catEditing, (e.target.value || '').trim());
+  }
+});
 // 按钮位于弹窗模板内，挂载后才存在，使用事件委托绑定
 document.addEventListener('click', e => {
-  if (e.target.closest('#btn-add-sub')) { e.preventDefault(); openSubcatModal(); }
-  if (e.target.closest('#btn-add-inc-type')) { e.preventDefault(); openIncTypeModal(); }
+  if (e.target.closest('#btn-manage-sub')) { e.preventDefault(); openCatManage('expense', $('#tx-group').value); }
+  if (e.target.closest('#btn-manage-inc-type')) { e.preventDefault(); openCatManage('income', ''); }
   if (e.target.closest('#btn-add-role')) { e.preventDefault(); openRoleModal(); }
 });
 
@@ -1402,28 +1544,6 @@ function renderIncTypes(selected) {
   const keep = selected || ($('#inc-type') && $('#inc-type').value);
   $('#inc-type').innerHTML = list.map(s => '<option' + (s === keep ? ' selected' : '') + '>' + esc(s) + '</option>').join('');
   $('#inc-type')._sync && $('#inc-type')._sync();
-}
-function openIncTypeModal() {
-  $('#subcat-modal').innerHTML =
-    '<div class="modal-head"><h2>新增费用类型</h2><button class="modal-x" id="btn-subcat-x">&times;</button></div>'
-    + '<label style="display:block">类型名称<input type="text" id="subcat-name" autocomplete="off" style="width:100%;margin-top:6px"></label>'
-    + '<div class="modal-foot"><button class="ghost" id="btn-subcat-cancel">取消</button><button class="primary" id="btn-inc-type-save">保存</button></div>';
-  $('#subcat-mask').classList.remove('hidden');
-  $('#btn-subcat-x').addEventListener('click', closeSubcatModal);
-  $('#btn-subcat-cancel').addEventListener('click', closeSubcatModal);
-  $('#btn-inc-type-save').addEventListener('click', saveIncType);
-  $('#subcat-name').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveIncType(); } });
-}
-async function saveIncType() {
-  const name = ($('#subcat-name').value || '').trim();
-  if (!name) { toast('请输入类型名称'); return; }
-  const list = S.settings.incomeFees || [];
-  if (list.includes(name)) { toast('该类型已存在'); return; }
-  S.settings.incomeFees = list.concat([name]);
-  await saveSetting('incomeFees', S.settings.incomeFees);
-  renderIncTypes(name);
-  closeSubcatModal();
-  toast('已新增类型：' + name);
 }
 
 /* ---------- 自定义员工职位 ---------- */
@@ -1438,6 +1558,10 @@ function renderRoleOptions(selected) {
   if (!sel) return;
   const keep = selected || sel.value;
   sel.innerHTML = '<option value="">请选择</option>' + roleList().map(r => '<option' + (r === keep ? ' selected' : '') + '>' + esc(r) + '</option>').join('');
+}
+function closeSubcatModal() {
+  $('#subcat-mask').classList.add('hidden');
+  $('#subcat-modal').innerHTML = '';
 }
 function openRoleModal() {
   $('#subcat-modal').innerHTML =
