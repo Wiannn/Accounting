@@ -447,7 +447,7 @@ function renderPage(p) {
     $('#emp-detail').classList.add('hidden');
     $('#wage-main').classList.remove('hidden');
   }
-  ({ add: renderAdd, bills: renderBills, wages: renderWages, settings: renderExportCustSelect }[p] || function () {})();
+  ({ add: renderAdd, bills: renderBills, wages: renderWages }[p] || function () {})();
   if (p === 'settings') renderBackupHint();
 }
 
@@ -3762,7 +3762,7 @@ async function runReportExport() {
   }
 }
 
-// 客户选择下拉：进入设置页时按客户名重新填充
+// 客户选择下拉：弹窗打开后按客户名填充
 function renderExportCustSelect() {
   const sel = $('#export-cust-select');
   if (!sel) return;
@@ -3773,8 +3773,21 @@ function renderExportCustSelect() {
   sel.value = prev; // 劫持 setter 自动 sync
 }
 
+// 按客户导出：面板只留入口，客户在弹窗里选
+function openCustExportModal() {
+  $('#modal').innerHTML =
+    '<div class="modal-head"><h2>客户账单</h2><button class="modal-x" data-close>&times;</button></div>'
+    + '<p class="panel-desc">单个客户的月账单与日收入，含备注。</p>'
+    + '<div class="form-grid"><label>选择客户 <select id="export-cust-select"></select></label></div>'
+    + '<div class="modal-foot"><button class="ghost" data-close>取消</button><button class="primary" id="btn-export-cust">导出</button></div>';
+  $('#modal-mask').classList.remove('hidden');
+  renderExportCustSelect();
+  $('#btn-export-cust').addEventListener('click', runCustExport);
+}
+$('#btn-open-cust-export').addEventListener('click', openCustExportModal);
+
 // 按客户导出全部月账单 + 记一笔日收入（含备注）
-$('#btn-export-cust').addEventListener('click', async () => {
+async function runCustExport() {
   const cid = $('#export-cust-select').value;
   if (!cid) { toast('请先选择客户'); return; }
   if (typeof XLSX === 'undefined') {
@@ -3808,10 +3821,11 @@ $('#btn-export-cust').addEventListener('click', async () => {
   try {
     await exportWorkbook(wb, '客户账单_' + custName(cid) + '_' + todayStr() + '.xlsx');
     toast(isNativeApp() ? '客户账单已生成，可保存或分享' : '客户账单已导出');
+    closeModal();
   } catch (err) {
     alert('客户账单导出失败：' + err.message);
   }
-});
+}
 
 /* ---------- 备份与恢复 ---------- */
 const BACKUP_STORES = ['customers', 'incomes', 'expenses', 'bills', 'payments', 'invoices', 'employees', 'wages', 'billFiles'];
