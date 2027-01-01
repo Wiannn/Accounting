@@ -222,6 +222,21 @@ body.cat-drag-mode #cat-manage{touch-action:none}
 .cat-del-target{width:100%;margin:6px 0 10px}
 .cat-del-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
 .cat-del-foot .danger-btn{background:var(--danger);color:#fff;border:none;border-radius:var(--radius-m);padding:8px 16px;font-size:13px;cursor:pointer}
+/* 分类行右侧「…」入口 */
+.cat-more-btn{flex:0 0 auto;width:32px;height:26px;padding:0;border:none;border-radius:var(--radius-m);background:var(--gray-bg);color:var(--muted);font-size:16px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s,color .15s,transform .12s var(--ease)}
+.cat-more-btn:active{background:var(--press);color:var(--primary);transform:scale(.96)}
+/* 底部滑出操作面板 */
+#sheet-mask{position:fixed;inset:0;z-index:85;background:rgba(22,22,26,.34);display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .2s var(--ease)}
+#sheet-mask.open{opacity:1}
+#sheet{width:100%;max-width:520px;background:var(--panel);border-radius:var(--radius-l) var(--radius-l) 0 0;padding:6px 0 calc(6px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 28px rgba(0,0,0,.18);transform:translateY(100%);transition:transform .24s var(--ease)}
+#sheet-mask.open #sheet{transform:translateY(0)}
+.sheet-title{padding:14px 18px 6px;font-size:13px;color:var(--muted);text-align:center}
+.sheet-item{display:flex;align-items:center;justify-content:center;width:100%;padding:15px 18px;border:none;background:none;font-family:inherit;font-size:15px;color:var(--text);cursor:pointer;border-top:1px solid var(--border)}
+.sheet-item:active{background:var(--press)}
+.sheet-item.danger{color:var(--danger)}
+.sheet-item.cancel{color:var(--muted);border-top:6px solid var(--bg)}
+.sheet-body{padding:4px 18px 8px}
+.sheet-body .cat-del-panel{border:none;background:transparent;padding:0;margin:0}
 #modal{background:#fff;border-radius:var(--radius-l);padding:20px 22px;width:100%;max-width:560px;max-height:85vh;overflow:auto;box-shadow:var(--shadow-elevated)}
 /* 记一笔：右侧滑出抽屉 */
 #modal-mask.drawer-mode{align-items:stretch;justify-content:flex-end;padding:0;background:rgba(22,22,26,.45)}
@@ -232,6 +247,7 @@ body.cat-drag-mode #cat-manage{touch-action:none}
 #modal-mask.drawer-mode #modal{overscroll-behavior:contain}
 /* 软键盘弹起：--kbh 由 Capacitor Keyboard 插件上报（安卓边到边模式下系统不会缩放 WebView），页面与弹窗统一让出键盘高度 */
 body.kb-open #main{padding-bottom:calc(var(--kbh,0px) + 16px)}
+body.kb-open #cat-manage{padding-bottom:calc(var(--kbh,0px) + 24px)}
 body.kb-open #modal-mask:not(.drawer-mode){padding-bottom:calc(var(--kbh,0px) + 12px)}
 body.kb-open #modal-mask:not(.drawer-mode) #modal{max-height:calc(var(--vvh,100vh) - var(--kbh,0px) - 24px)}
 

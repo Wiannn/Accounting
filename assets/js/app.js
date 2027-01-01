@@ -1395,6 +1395,7 @@ function openCatManage(kind, group) {
 function closeCatManage() {
   catEditing = '';
   catDeleting = '';
+  closeCatSheet();
   $('#cat-manage').classList.add('hidden');
   if ($('#tx-category')) renderTxSubs();
   if ($('#inc-type')) renderIncTypes();
@@ -1417,6 +1418,38 @@ function catDelPanelHtml(name, n) {
     + '<div class="cat-del-foot"><button class="ghost small" data-cat-del-cancel="1">取消</button>'
     + '<button class="danger-btn" data-cat-del-confirm="1">确认删除</button></div></div>';
 }
+/* 分类操作面板：点「…」从底部滑出，只保留「修改名称」「删除分类」两项 */
+let catSheet = null;
+function renderCatSheet() {
+  const mask = $('#sheet-mask');
+  const sheet = $('#sheet');
+  if (!mask || !sheet) return;
+  if (!catSheet) {
+    mask.classList.remove('open');
+    sheet.innerHTML = '';
+    setTimeout(() => { if (!catSheet) mask.classList.add('hidden'); }, 220);
+    return;
+  }
+  const name = catSheet.name;
+  sheet.innerHTML = catSheet.view === 'del'
+    ? '<div class="sheet-title">删除「' + esc(name) + '」</div><div class="sheet-body">' + catDelPanelHtml(name, catRecordCount(name)) + '</div>'
+    : '<div class="sheet-title">' + esc(name) + '</div>'
+      + '<button class="sheet-item" data-cat-rename="' + esc(name) + '">修改名称</button>'
+      + '<button class="sheet-item danger" data-cat-del="' + esc(name) + '">删除分类</button>'
+      + '<button class="sheet-item cancel" data-sheet-close="1">取消</button>';
+  mask.classList.remove('hidden');
+  requestAnimationFrame(() => mask.classList.add('open'));
+}
+function openCatSheet(name) { catSheet = { name: name, view: 'menu' }; renderCatSheet(); }
+function closeCatSheet() { catSheet = null; renderCatSheet(); }
+function catStartRename(name) {
+  closeCatSheet();
+  catEditing = name;
+  catDeleting = '';
+  renderCatManage();
+  const el = $('#cat-rename-input');
+  if (el) { el.focus(); el.select(); }
+}
 function renderCatManage() {
   const isExp = catKind === 'expense';
   const list = catList();
@@ -1432,9 +1465,7 @@ function renderCatManage() {
     return '<div class="cat-row" data-name="' + esc(name) + '">'
       + '<div class="cat-row-main"><div class="cat-row-name">' + esc(name) + '</div>'
       + '<div class="cat-row-sub">' + (n ? n + ' 笔账目' : '暂无账目') + '</div></div>'
-      + '<button class="link-btn" data-cat-rename="' + esc(name) + '">改名</button>'
-      + '<button class="link-btn danger" data-cat-del="' + esc(name) + '">删除</button></div>'
-      + (name === catDeleting ? catDelPanelHtml(name, n) : '');
+      + '<button class="cat-more-btn" data-cat-more="' + esc(name) + '" aria-label="更多操作">…</button></div>';
   }).join('');
   $('#cat-manage-body').innerHTML =
     '<div class="cat-add-row"><input type="text" id="cat-add-input" autocomplete="off" placeholder="分类名称">'
@@ -1498,28 +1529,35 @@ $('#cat-manage').addEventListener('click', async e => {
   const t = e.target;
   if (t.closest('#btn-cat-manage-back')) { closeCatManage(); return; }
   if (t.id === 'btn-cat-add') { await catAddFromInput(); return; }
-  if (t.dataset.catRename) {
-    catEditing = t.dataset.catRename; catDeleting = '';
-    renderCatManage();
-    const el = $('#cat-rename-input');
-    if (el) { el.focus(); el.select(); }
-    return;
-  }
+  if (t.dataset.catMore) { openCatSheet(t.dataset.catMore); return; }
+  if (t.dataset.catRename) { catStartRename(t.dataset.catRename); return; }
   if (t.dataset.catRenameCancel) { catEditing = ''; renderCatManage(); return; }
   if (t.dataset.catRenameSave) {
     const input = $('#cat-rename-input');
     await catRename(t.dataset.catRenameSave, (input ? input.value : '').trim());
     return;
   }
-  if (t.dataset.catDel) { catDeleting = t.dataset.catDel; catEditing = ''; renderCatManage(); return; }
-  if (t.dataset.catDelCancel) { catDeleting = ''; renderCatManage(); return; }
+});
+// 底部操作面板：分类的修改 / 删除都在这里完成
+$('#sheet-mask').addEventListener('click', async e => {
+  const t = e.target;
+  if (t.id === 'sheet-mask' || t.closest('[data-sheet-close]')) { closeCatSheet(); return; }
+  if (t.dataset.catRename) { catStartRename(t.dataset.catRename); return; }
+  if (t.dataset.catDel) { catSheet = { name: t.dataset.catDel, view: 'del' }; renderCatSheet(); return; }
+  if (t.dataset.catDelCancel) {
+    if (catSheet) { catSheet.view = 'menu'; renderCatSheet(); }
+    return;
+  }
   if (t.dataset.catDelConfirm) {
-    if (!catDeleting) return;
-    const hasRecords = catRecordCount(catDeleting) > 0;
+    if (!catSheet) return;
+    const name = catSheet.name;
+    const hasRecords = catRecordCount(name) > 0;
     const checked = $('input[name=cat-del-mode]:checked');
     const mode = hasRecords ? ((checked && checked.value) || 'clear') : 'clear';
     const targetEl = $('#cat-del-target');
-    await catDelete(catDeleting, mode, targetEl ? targetEl.value : '');
+    const target = targetEl ? targetEl.value : '';
+    closeCatSheet();
+    await catDelete(name, mode, target);
     return;
   }
 });
