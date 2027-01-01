@@ -185,8 +185,8 @@ body.modal-open{overflow:hidden}
 .cust-pick-btn:hover{border-color:var(--primary)}
 .cust-pick-caret{color:var(--muted);font-size:12px;flex-shrink:0}
 .cust-pick-pop{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;background:#fff;border:1px solid var(--border);border-radius:var(--radius-m);box-shadow:var(--shadow-elevated);max-height:min(48vh,320px);overflow:auto;overscroll-behavior:contain}
-.cust-pick-pop.up{top:auto;bottom:calc(100% + 4px)}
-.pick-open{overflow:visible !important}
+#modal.modal-tall{min-height:min(440px,80vh);display:flex;flex-direction:column}
+#modal.modal-tall .modal-foot{margin-top:auto}
 .cust-pick-item{padding:9px 10px;font-size:14px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cust-pick-item:hover{background:var(--bg)}
 .cust-pick-item:active{background:var(--press)}

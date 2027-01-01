@@ -1787,24 +1787,25 @@ function openBillForm() {
 
 // 把一个已存在的原生 <select> 改造成 cust-pick 风格的下拉
 // 下拉弹层按可用空间展开：下方不够时向上翻，并临时放开容器的 overflow，避免被弹窗裁掉
-function clearPickOverflow() {
-  $$('.pick-open').forEach(el => el.classList.remove('pick-open'));
-}
+function clearPickOverflow() {}
+// 下拉始终向下展开，高度只取「按钮到容器底边」之间的空间，不超出弹窗
 function placePickPop(btn, pop) {
   const r = btn.getBoundingClientRect();
   const vh = window.innerHeight || document.documentElement.clientHeight;
+  let bottom = vh;
   let p = btn.parentElement;
   while (p && p !== document.body) {
     const cs = getComputedStyle(p);
-    if (/(auto|scroll|hidden)/.test(cs.overflowY)) { p.classList.add('pick-open'); break; }
+    if (/(auto|scroll|hidden)/.test(cs.overflowY)) {
+      const pr = p.getBoundingClientRect();
+      if (pr.height > 0) bottom = Math.min(bottom, pr.bottom);
+      break;
+    }
     p = p.parentElement;
   }
-  const gap = 16;
-  const spaceBelow = vh - r.bottom - gap;
-  const spaceAbove = r.top - gap;
-  const up = spaceBelow < 208 && spaceAbove > spaceBelow;
-  pop.classList.toggle('up', up);
-  pop.style.maxHeight = Math.max(96, Math.min(320, up ? spaceAbove : spaceBelow)) + 'px';
+  const space = bottom - r.bottom - 16;
+  pop.classList.remove('up');
+  pop.style.maxHeight = Math.max(96, Math.min(320, space)) + 'px';
 }
 function pickifySelect(selectEl, opts) {
   if (!selectEl || selectEl._pickified) return null;
@@ -2356,6 +2357,7 @@ function openBillModal(billId) {
 }
 
 function closeModal() {
+  $('#modal').classList.remove('modal-tall');
   const mask = $('#modal-mask');
   currentBillId = null; currentWageId = null;
   if (mask.classList.contains('drawer-mode')) {
@@ -3821,6 +3823,7 @@ function openCustExportModal() {
     + '<p class="panel-desc">单个客户的月账单与日收入，含备注。</p>'
     + '<div class="form-grid"><label>选择客户 <select id="export-cust-select"></select></label></div>'
     + '<div class="modal-foot"><button class="ghost" data-close>取消</button><button class="primary" id="btn-export-cust">导出</button></div>';
+  $('#modal').classList.add('modal-tall');
   $('#modal-mask').classList.remove('hidden');
   renderExportCustSelect();
   $('#btn-export-cust').addEventListener('click', runCustExport);
