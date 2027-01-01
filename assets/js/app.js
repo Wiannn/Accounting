@@ -1552,6 +1552,24 @@ function catDragCancel() {
   clearTimeout(catDrag.timer);
   catDrag = null;
 }
+function catDragArm(row, x, y) {
+  catDragCancel();
+  catDrag = {
+    row: row,
+    startX: x,
+    startY: y,
+    rect: row.getBoundingClientRect(),
+    active: false,
+    timer: setTimeout(catDragStart, 400)
+  };
+}
+function catDragRow(target) {
+  if (catEditing || catDeleting) return null;
+  const row = target.closest('.cat-row[data-name]');
+  if (!row) return null;
+  if (target.closest('button, input, select, a')) return null;
+  return row;
+}
 function catDragStart() {
   if (!catDrag) return;
   const row = catDrag.row;
@@ -1569,21 +1587,16 @@ function catDragStart() {
   document.body.classList.add('cat-drag-mode');
   if (navigator.vibrate) { try { navigator.vibrate(12); } catch (_) {} }
 }
-function catDragMove(e) {
-  if (!catDrag) return;
-  if (!catDrag.active) {
-    if (Math.abs(e.clientY - catDrag.startY) > 8 || Math.abs(e.clientX - catDrag.startX) > 8) catDragCancel();
-    return;
-  }
-  e.preventDefault();
+function catDragMoveAt(x, y) {
+  if (!catDrag || !catDrag.active) return;
   const row = catDrag.row;
-  row.style.top = (e.clientY - catDrag.offsetY) + 'px';
+  row.style.top = (y - catDrag.offsetY) + 'px';
   const ph = catDrag.ph;
-  const others = Array.from(document.querySelectorAll('#cat-manage-body .cat-row[data-name]')).filter(x => x !== row);
+  const others = Array.from(document.querySelectorAll('#cat-manage-body .cat-row[data-name]')).filter(el => el !== row);
   let target = null;
   for (const o of others) {
     const r = o.getBoundingClientRect();
-    if (e.clientY < r.top + r.height / 2) { target = o; break; }
+    if (y < r.top + r.height / 2) { target = o; break; }
   }
   if (target) {
     if (ph.nextElementSibling !== target) target.parentNode.insertBefore(ph, target);
@@ -1591,6 +1604,15 @@ function catDragMove(e) {
     const last = others[others.length - 1];
     if (last && ph.previousElementSibling !== last) last.parentNode.insertBefore(ph, last.nextElementSibling);
   }
+}
+function catDragReset(d) {
+  d.row.classList.remove('cat-dragging');
+  d.row.style.position = '';
+  d.row.style.left = '';
+  d.row.style.top = '';
+  d.row.style.width = '';
+  document.body.classList.remove('cat-drag-mode');
+  if (d.ph && d.ph.parentNode) { d.ph.parentNode.insertBefore(d.row, d.ph); d.ph.remove(); }
 }
 async function catDragEnd() {
   if (!catDrag) return;
@@ -1610,38 +1632,52 @@ async function catDragEnd() {
   }
   await catSaveOrder(catRowNames());
 }
-$('#cat-manage-body').addEventListener('pointerdown', e => {
-  if (catEditing || catDeleting) return;
-  const row = e.target.closest('.cat-row[data-name]');
-  if (!row) return;
-  if (e.target.closest('button, input, select, a')) return;
-  if (e.pointerType === 'mouse' && e.button !== 0) return;
-  catDragCancel();
-  catDrag = {
-    row: row,
-    startX: e.clientX,
-    startY: e.clientY,
-    rect: row.getBoundingClientRect(),
-    active: false,
-    timer: setTimeout(catDragStart, 400)
-  };
-});
-document.addEventListener('pointermove', catDragMove, { passive: false });
-document.addEventListener('pointerup', () => { catDragEnd(); });
-document.addEventListener('pointercancel', () => {
+function catDragAbort() {
   if (!catDrag) return;
   clearTimeout(catDrag.timer);
   const d = catDrag;
   catDrag = null;
   if (!d.active) return;
-  d.row.classList.remove('cat-dragging');
-  d.row.style.position = '';
-  d.row.style.left = '';
-  d.row.style.top = '';
-  d.row.style.width = '';
-  document.body.classList.remove('cat-drag-mode');
-  if (d.ph && d.ph.parentNode) { d.ph.parentNode.insertBefore(d.row, d.ph); d.ph.remove(); }
+  catDragReset(d);
+}
+// 鼠标走 pointer 事件；手指必须走 touch 事件——系统一旦接管滚动就会把 pointer 取消，长按拖动会中断
+$('#cat-manage-body').addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'mouse' || e.button !== 0) return;
+  const row = catDragRow(e.target);
+  if (!row) return;
+  catDragArm(row, e.clientX, e.clientY);
 });
+$('#cat-manage-body').addEventListener('touchstart', e => {
+  if (e.touches.length !== 1) { catDragCancel(); return; }
+  const row = catDragRow(e.target);
+  if (!row) return;
+  catDragArm(row, e.touches[0].clientX, e.touches[0].clientY);
+}, { passive: true });
+document.addEventListener('pointermove', e => {
+  if (!catDrag || e.pointerType !== 'mouse') return;
+  if (!catDrag.active) {
+    if (Math.abs(e.clientY - catDrag.startY) > 8 || Math.abs(e.clientX - catDrag.startX) > 8) catDragCancel();
+    return;
+  }
+  e.preventDefault();
+  catDragMoveAt(e.clientX, e.clientY);
+}, { passive: false });
+document.addEventListener('touchmove', e => {
+  if (!catDrag) return;
+  const t = e.touches[0];
+  if (!t) return;
+  if (!catDrag.active) {
+    if (Math.abs(t.clientY - catDrag.startY) > 8 || Math.abs(t.clientX - catDrag.startX) > 8) catDragCancel();
+    return;
+  }
+  // 拖动中阻止页面跟随滚动，位移全部用于排序
+  if (e.cancelable) e.preventDefault();
+  catDragMoveAt(t.clientX, t.clientY);
+}, { passive: false });
+document.addEventListener('pointerup', () => { catDragEnd(); });
+document.addEventListener('touchend', () => { catDragEnd(); });
+document.addEventListener('pointercancel', () => { catDragAbort(); });
+document.addEventListener('touchcancel', () => { catDragAbort(); });
 
 // 按钮位于弹窗模板内，挂载后才存在，使用事件委托绑定
 document.addEventListener('click', e => {
@@ -2068,46 +2104,83 @@ $('#ledger-list').addEventListener('click', e => {
   const rec = store === 'incomes' ? S.incomes.find(x => x.id === id) : S.expenses.find(x => x.id === id);
   if (!rec) return;
   currentLedgerId = { store: store, id: id };
-  const isInc = store === 'incomes';
-  const pending = !isInc && rec.status === 'pending';
+  if (store === 'expenses') { openExpenseDetail(rec); return; }
+  $('#modal').innerHTML =
+    '<div class="modal-head"><h2>收入详情</h2><button class="modal-x" data-close>&times;</button></div>'
+    + '<div class="kv"><span>客户</span><b>' + esc(custName(rec.customerId) || '未选客户') + '</b></div>'
+    + '<div class="kv"><span>费用类型</span><b>' + esc(rec.type || '—') + '</b></div>'
+    + '<div class="form-grid" style="margin-top:12px;margin-bottom:0">'
+    + '<label>日期 <input type="date" id="le-date" value="' + (rec.date || '') + '"></label>'
+    + '<label>金额（元） <input type="number" id="le-amount" min="0.01" step="0.01" inputmode="decimal" value="' + rec.amount + '"></label>'
+    + '<label class="span2">备注 <input type="text" id="le-note" value="' + esc(rec.note || '') + '"></label>'
+    + '</div>'
+    + '<button class="primary" id="btn-ledger-save" style="margin-top:12px">保存修改</button>'
+    + '<div class="modal-foot"><button class="ghost danger" id="btn-ledger-del">删除这条记录</button></div>';
+  $('#modal-mask').classList.remove('hidden');
+});
+
+/* 支出详情：可直接改主分类、子分类，切换主分类时重建弹窗并保留已填内容 */
+function expenseDraft(rec) {
+  return {
+    date: rec.date || '',
+    amount: rec.amount,
+    note: rec.note || '',
+    group: rec.category || '仓库',
+    sub: rec.sub || '',
+    driverId: rec.driverId || '',
+    employeeId: rec.employeeId || '',
+    wagePeriod: rec.wagePeriod || (rec.date || '').slice(0, 7)
+  };
+}
+function openExpenseDetail(rec, draft) {
+  const d = draft || expenseDraft(rec);
+  const pending = rec.status === 'pending';
   const kind = rec.pendingKind === 'payable' ? 'payable' : 'reimb';
   const pendLabel = kind === 'payable' ? '挂账' : '待报销';
   const payLabel = kind === 'payable' ? '登记付款' : '确认报销';
+  const groups = ['仓库', '车队', '工资'];
+  if (d.group && !groups.includes(d.group)) groups.push(d.group);  // 历史分类（如「其他」）保留可选
+  const subs = (S.settings.catGroups[d.group] || []).slice();
+  if (d.sub && !subs.includes(d.sub)) subs.unshift(d.sub);
   $('#modal').innerHTML =
-    '<div class="modal-head"><h2>' + (isInc ? '收入详情' : '支出详情') + (pending ? ' <span class="badge badge-warn">' + pendLabel + '</span>' : '') + '</h2><button class="modal-x" data-close>&times;</button></div>'
-    + (isInc
-      ? '<div class="kv"><span>客户</span><b>' + esc(custName(rec.customerId) || '未选客户') + '</b></div>'
-        + '<div class="kv"><span>费用类型</span><b>' + esc(rec.type || '—') + '</b></div>'
-      : '<div class="kv"><span>分类</span><b>' + esc(catLabel(rec)) + '</b></div>'
-        + (rec.category === '工资' ? '<div class="kv"><span>员工</span><b>' + esc(empName(rec.employeeId) || '未关联') + '</b></div>' : '')
-        + (rec.category === '车队' && rec.driverId ? '<div class="kv"><span>司机</span><b>' + esc(empName(rec.driverId)) + '</b></div>' : ''))
-    + (pending
-      ? '<div class="kv"><span>日期</span><b>' + (rec.date || '—') + '</b></div>'
-        + '<div class="form-grid" style="margin-top:10px;margin-bottom:0">'
-        + '<label>金额（元） <input type="number" id="le-amount" min="0.01" step="0.01" inputmode="decimal" value="' + rec.amount + '"></label>'
-        + '<label>备注 <input type="text" id="le-note" value="' + esc(rec.note || '') + '"></label>'
-        + (rec.category === '车队' ? '<label>司机 <select id="le-driver">' + driverOptions(rec.driverId) + '</select></label>' : '')
-        + (rec.category === '工资' ? '<label>员工 <select id="le-employee">' + empOptions(rec.employeeId) + '</select></label>' : '')
-        + (rec.category === '工资' ? '<label>工资月份 <input type="month" id="le-wage-period" value="' + esc(rec.wagePeriod || (rec.date || '').slice(0, 7)) + '"></label>' : '')
-        + '</div>'
-      : '<div class="form-grid" style="margin-top:12px;margin-bottom:0">'
-        + '<label>日期 <input type="date" id="le-date" value="' + (rec.date || '') + '"></label>'
-        + '<label>金额（元） <input type="number" id="le-amount" min="0.01" step="0.01" inputmode="decimal" value="' + rec.amount + '"></label>'
-        + '<label class="span2">备注 <input type="text" id="le-note" value="' + esc(rec.note || '') + '"></label>'
-        + (rec.category === '车队' ? '<label class="span2">司机 <select id="le-driver">' + driverOptions(rec.driverId) + '</select></label>' : '')
-        + (rec.category === '工资' ? '<label class="span2">员工 <select id="le-employee">' + empOptions(rec.employeeId) + '</select></label>' : '')
-        + (rec.category === '工资' ? '<label class="span2">工资月份 <input type="month" id="le-wage-period" value="' + esc(rec.wagePeriod || (rec.date || '').slice(0, 7)) + '"></label>' : '')
-        + '</div>')
+    '<div class="modal-head"><h2>支出详情' + (pending ? ' <span class="badge badge-warn">' + pendLabel + '</span>' : '') + '</h2><button class="modal-x" data-close>&times;</button></div>'
+    + '<div class="form-grid" style="margin-top:12px;margin-bottom:0">'
+    + '<label>主分类 <select id="le-group">' + groups.map(g => '<option value="' + esc(g) + '"' + (g === d.group ? ' selected' : '') + '>' + esc(g) + '</option>').join('') + '</select></label>'
+    + (d.group === '工资' ? '' : '<label>子分类 <select id="le-sub">' + subs.map(s => '<option value="' + esc(s) + '"' + (s === d.sub ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select></label>')
+    + '<label' + (pending ? ' class="span2"' : '') + '>日期 <input type="date" id="le-date" value="' + esc(d.date) + '"' + (pending ? ' disabled' : '') + '></label>'
+    + '<label>金额（元） <input type="number" id="le-amount" min="0.01" step="0.01" inputmode="decimal" value="' + esc(d.amount) + '"></label>'
+    + '<label class="span2">备注 <input type="text" id="le-note" value="' + esc(d.note) + '"></label>'
+    + (d.group === '车队' ? '<label class="span2">司机 <select id="le-driver">' + driverOptions(d.driverId) + '</select></label>' : '')
+    + (d.group === '工资' ? '<label>员工 <select id="le-employee">' + empOptions(d.employeeId) + '</select></label>' : '')
+    + (d.group === '工资' ? '<label>工资月份 <input type="month" id="le-wage-period" value="' + esc(d.wagePeriod) + '"></label>' : '')
+    + '</div>'
     + '<button class="primary" id="btn-ledger-save" style="margin-top:12px">保存修改</button>'
     + (pending
       ? '<div class="inline-form" style="margin-top:12px"><input type="date" id="ledger-pay-date" value="' + todayStr() + '"><button class="primary small" id="btn-ledger-pay">' + payLabel + '</button></div>'
-        + '<p class="muted" style="margin-top:8px">确认后计入所选日期的支出统计（原挂账日期为 ' + (rec.date || '—') + '）</p>'
+        + '<p class="muted" style="margin-top:8px">确认后计入所选日期的支出统计（原挂账日期为 ' + esc(rec.date || '—') + '）</p>'
       : '')
     + '<div class="modal-foot"><button class="ghost danger" id="btn-ledger-del">删除这条记录</button></div>';
   $('#modal-mask').classList.remove('hidden');
+  pickifySelect($('#le-group'), { placeholder: '仓库' });
+  pickifySelect($('#le-sub'), { placeholder: '选择子分类' });
   pickifySelect($('#le-driver'), { placeholder: '不关联' });
   pickifySelect($('#le-employee'), { placeholder: '不关联' });
-});
+  const groupEl = $('#le-group');
+  if (groupEl) groupEl.addEventListener('change', () => {
+    const g = groupEl.value;
+    openExpenseDetail(rec, {
+      group: g,
+      sub: g === '工资' ? '' : ((S.settings.catGroups[g] || [])[0] || ''),
+      date: $('#le-date') ? $('#le-date').value : d.date,
+      amount: $('#le-amount') ? $('#le-amount').value : d.amount,
+      note: $('#le-note') ? $('#le-note').value : d.note,
+      driverId: $('#le-driver') ? $('#le-driver').value : '',
+      employeeId: $('#le-employee') ? $('#le-employee').value : '',
+      wagePeriod: $('#le-wage-period') ? $('#le-wage-period').value : d.wagePeriod
+    });
+  });
+}
+
 
 // FAB 打开新增表单
 $('#fab-add').addEventListener('click', openTxForm);
@@ -2832,6 +2905,18 @@ const handleModalClick = async e => {
     }
     rec.amount = amt;
     rec.note = $('#le-note').value.trim();
+    // 重新选择分类：主分类变了就重置子分类，切走车队/工资时清掉对应关联字段
+    const groupEl = $('#le-group');
+    if (groupEl) {
+      const prevGroup = rec.category;
+      const g = groupEl.value;
+      rec.category = g;
+      const subEl = $('#le-sub');
+      if (subEl) rec.sub = subEl.value || '';
+      else rec.sub = (g === prevGroup ? (rec.sub || '') : '');
+      if (g !== '车队') rec.driverId = null;
+      if (g !== '工资') { rec.employeeId = null; rec.wagePeriod = null; }
+    }
     const drvEl = $('#le-driver');
     if (drvEl) rec.driverId = drvEl.value || null;
     const empEl = $('#le-employee');
@@ -2839,6 +2924,8 @@ const handleModalClick = async e => {
     const wpEl = $('#le-wage-period');
     if (wpEl) rec.wagePeriod = wpEl.value || null;
     if (store === 'expenses') {
+      if (rec.category === '工资' && !rec.employeeId) { toast('工资支出需选择员工'); return; }
+      if (rec.category === '工资' && !rec.wagePeriod) rec.wagePeriod = (rec.date || '').slice(0, 7);
       const newWage = ensureWageForExpense(rec, S.wages);
       const { touched, removed } = applyExpenseToWages(rec, S.wages);
       if (newWage && !touched.includes(newWage)) touched.push(newWage);
@@ -3155,7 +3242,7 @@ function openCustDetail(cid) {
         const st = billState(b);
         const ist = invState(b);
         const realPaid = paidOf(b.id);
-        return '<tr data-custbill="' + b.id + '"><td>' + esc(b.period) + '</td><td>' + fmtInt(b.amount) + (Number(b.writeOff || 0) > 0 ? '<div class="muted">减免 ' + fmtInt(b.writeOff) + '</div>' : '') + '</td><td>' + fmtInt(realPaid) + (st.overpaid > 0 ? '<div class="muted">多收 ' + fmtInt(st.overpaid) + '</div>' : '') + '</td><td>' + fmtInt(st.remaining) + '</td>'
+        return '<tr class="clickable" data-custbill="' + b.id + '"><td>' + esc(b.period) + '</td><td>' + fmtInt(b.amount) + (Number(b.writeOff || 0) > 0 ? '<div class="muted">减免 ' + fmtInt(b.writeOff) + '</div>' : '') + '</td><td>' + fmtInt(realPaid) + (st.overpaid > 0 ? '<div class="muted">多收 ' + fmtInt(st.overpaid) + '</div>' : '') + '</td><td>' + fmtInt(st.remaining) + '</td>'
           + '<td><span class="badge badge-' + stBadge(st.key) + '">' + st.label + '</span></td>'
           + '<td>' + (lastPayDate(b.id) || '—') + '</td>'
           + '<td><span class="badge badge-' + invBadge(ist.key) + '">' + ist.label + '</span></td>'
@@ -3190,8 +3277,8 @@ $('#btn-cust-year-next').addEventListener('click', () => {
   custDetailYear = String(Number(custDetailYear) + 1);
   if (custDetailCid) openCustDetail(custDetailCid);
 });
-// 双击应收账单明细行：修改账期与金额
-$('#cust-detail-body').addEventListener('dblclick', e => {
+// 手机端没有鼠标双击：单击账单行同样打开修改弹窗
+$('#cust-detail-body').addEventListener('click', e => {
   const row = e.target.closest('[data-custbill]');
   if (row) openBillEditModal(row.dataset.custbill);
 });
