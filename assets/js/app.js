@@ -4093,23 +4093,42 @@ function openImportPreview(result) {
   });
 }
 
-// 导入说明气泡：点灰色问号展开，点空白处收起
+// 导入说明气泡：点灰色问号展开，固定在最上层，避免被下方面板盖住
+function showImportHint(btn) {
+  const pop = $('#import-hint-pop');
+  pop.classList.remove('hidden');
+  const r = btn.getBoundingClientRect();
+  const width = Math.min(360, window.innerWidth - 24);
+  const ph = pop.offsetHeight;
+  const below = window.innerHeight - r.bottom - 12;
+  const top = below >= ph + 8 ? r.bottom + 8 : Math.max(12, r.top - ph - 8);
+  const left = Math.min(Math.max(12, r.left - 12), window.innerWidth - width - 12);
+  pop.style.width = width + 'px';
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+function hideImportHint() {
+  const pop = $('#import-hint-pop');
+  const btn = $('#btn-import-hint');
+  if (pop) pop.classList.add('hidden');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
 $('#btn-import-hint').addEventListener('click', e => {
   e.stopPropagation();
   const pop = $('#import-hint-pop');
-  const willOpen = pop.classList.contains('hidden');
-  pop.classList.toggle('hidden', !willOpen);
-  e.currentTarget.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+  if (pop.classList.contains('hidden')) {
+    showImportHint(e.currentTarget);
+    e.currentTarget.setAttribute('aria-expanded', 'true');
+  } else {
+    hideImportHint();
+  }
 });
 document.addEventListener('click', e => {
   if (e.target.closest('#import-hint-pop') || e.target.closest('#btn-import-hint')) return;
-  const pop = $('#import-hint-pop');
-  const btn = $('#btn-import-hint');
-  if (pop && !pop.classList.contains('hidden')) {
-    pop.classList.add('hidden');
-    if (btn) btn.setAttribute('aria-expanded', 'false');
-  }
+  hideImportHint();
 });
+// 滚动或切换页面时收起，避免气泡位置错乱
+window.addEventListener('scroll', () => hideImportHint(), true);
 $('#btn-import-xlsx').addEventListener('click', () => $('#import-xlsx-file').click());
 $('#import-xlsx-file').addEventListener('change', e => {
   const file = e.target.files[0];
