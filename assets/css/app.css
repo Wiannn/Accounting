@@ -199,6 +199,11 @@ body.modal-open{overflow:hidden}
 .cat-row-main{flex:1;min-width:0}
 .cat-row-name{font-size:14px;font-weight:500;overflow-wrap:anywhere}
 .cat-row-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.cat-row[data-name]{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.cat-dragging{position:fixed;z-index:90;pointer-events:none;margin:0;background:var(--panel);border-color:var(--primary);box-shadow:0 8px 24px rgba(0,0,0,.16);transform:scale(1.02)}
+.cat-row-placeholder{border:1px dashed var(--primary);border-radius:var(--radius-m);background:var(--info-bg);margin-bottom:8px;opacity:.55}
+body.cat-drag-mode{touch-action:none;overscroll-behavior:contain}
+body.cat-drag-mode #cat-manage{touch-action:none}
 .cat-rename-input{flex:1;min-width:0}
 .cat-del-panel{background:var(--panel);border:1px solid rgba(206,58,58,.35);border-radius:var(--radius-m);padding:12px 14px;margin:-2px 0 10px;font-size:13px}
 .cat-del-panel p{color:var(--muted);font-size:12px;margin-bottom:10px;line-height:1.6}

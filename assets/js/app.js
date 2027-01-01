@@ -1429,7 +1429,7 @@ function renderCatManage() {
         + '<button class="link-btn" data-cat-rename-cancel="1">取消</button></div>';
     }
     const n = catRecordCount(name);
-    return '<div class="cat-row">'
+    return '<div class="cat-row" data-name="' + esc(name) + '">'
       + '<div class="cat-row-main"><div class="cat-row-name">' + esc(name) + '</div>'
       + '<div class="cat-row-sub">' + (n ? n + ' 笔账目' : '暂无账目') + '</div></div>'
       + '<button class="link-btn" data-cat-rename="' + esc(name) + '">改名</button>'
@@ -1439,7 +1439,7 @@ function renderCatManage() {
   $('#cat-manage-body').innerHTML =
     '<div class="cat-add-row"><input type="text" id="cat-add-input" autocomplete="off" placeholder="输入新' + (isExp ? '子分类' : '费用类型') + '名称">'
     + '<button class="primary small" id="btn-cat-add">添加</button></div>'
-    + '<p class="panel-desc">共 ' + list.length + ' 个' + (isExp ? '子分类' : '费用类型') + '。改名会同步已有账目；删除时可保留为「未分类」或移动到其他分类。</p>'
+    + '<p class="panel-desc">共 ' + list.length + ' 个' + (isExp ? '子分类' : '费用类型') + ' · 长按可拖动排序</p>'
     + (rows || '<div class="empty">还没有分类，先在上方添加</div>');
 }
 async function catAdd(name) {
@@ -1531,6 +1531,118 @@ $('#cat-manage').addEventListener('keydown', e => {
     catRename(catEditing, (e.target.value || '').trim());
   }
 });
+/* ---------- 长按拖动排序 ---------- */
+let catDrag = null;
+function catRowNames() {
+  return Array.from(document.querySelectorAll('#cat-manage-body .cat-row[data-name]')).map(el => el.dataset.name);
+}
+async function catSaveOrder(names) {
+  if (!names.length) return;
+  const current = catList();
+  if (names.length !== current.length || names.every((n, i) => n === current[i])) return;
+  const key = catMetaKey();
+  const value = catMetaValue(names);
+  await dbAtomicWrite(['meta'], tx => tx.objectStore('meta').put({ id: key, value: value }));
+  await loadState();
+  renderCatManage();
+  toast('排序已保存');
+}
+function catDragCancel() {
+  if (!catDrag) return;
+  clearTimeout(catDrag.timer);
+  catDrag = null;
+}
+function catDragStart() {
+  if (!catDrag) return;
+  const row = catDrag.row;
+  catDrag.active = true;
+  catDrag.offsetY = catDrag.startY - catDrag.rect.top;
+  const ph = document.createElement('div');
+  ph.className = 'cat-row-placeholder';
+  ph.style.height = catDrag.rect.height + 'px';
+  row.parentNode.insertBefore(ph, row);
+  catDrag.ph = ph;
+  row.classList.add('cat-dragging');
+  row.style.width = catDrag.rect.width + 'px';
+  row.style.left = catDrag.rect.left + 'px';
+  row.style.top = catDrag.rect.top + 'px';
+  document.body.classList.add('cat-drag-mode');
+  if (navigator.vibrate) { try { navigator.vibrate(12); } catch (_) {} }
+}
+function catDragMove(e) {
+  if (!catDrag) return;
+  if (!catDrag.active) {
+    if (Math.abs(e.clientY - catDrag.startY) > 8 || Math.abs(e.clientX - catDrag.startX) > 8) catDragCancel();
+    return;
+  }
+  e.preventDefault();
+  const row = catDrag.row;
+  row.style.top = (e.clientY - catDrag.offsetY) + 'px';
+  const ph = catDrag.ph;
+  const others = Array.from(document.querySelectorAll('#cat-manage-body .cat-row[data-name]')).filter(x => x !== row);
+  let target = null;
+  for (const o of others) {
+    const r = o.getBoundingClientRect();
+    if (e.clientY < r.top + r.height / 2) { target = o; break; }
+  }
+  if (target) {
+    if (ph.nextElementSibling !== target) target.parentNode.insertBefore(ph, target);
+  } else {
+    const last = others[others.length - 1];
+    if (last && ph.previousElementSibling !== last) last.parentNode.insertBefore(ph, last.nextElementSibling);
+  }
+}
+async function catDragEnd() {
+  if (!catDrag) return;
+  clearTimeout(catDrag.timer);
+  const { row, ph, active } = catDrag;
+  catDrag = null;
+  if (!active) return;
+  row.classList.remove('cat-dragging');
+  row.style.position = '';
+  row.style.left = '';
+  row.style.top = '';
+  row.style.width = '';
+  document.body.classList.remove('cat-drag-mode');
+  if (ph && ph.parentNode) {
+    ph.parentNode.insertBefore(row, ph);
+    ph.remove();
+  }
+  await catSaveOrder(catRowNames());
+}
+$('#cat-manage-body').addEventListener('pointerdown', e => {
+  if (catEditing || catDeleting) return;
+  const row = e.target.closest('.cat-row[data-name]');
+  if (!row) return;
+  if (e.target.closest('button, input, select, a')) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  catDragCancel();
+  catDrag = {
+    row: row,
+    startX: e.clientX,
+    startY: e.clientY,
+    rect: row.getBoundingClientRect(),
+    active: false,
+    timer: setTimeout(catDragStart, 400)
+  };
+});
+document.addEventListener('pointermove', catDragMove, { passive: false });
+document.addEventListener('pointerup', () => { catDragEnd(); });
+document.addEventListener('pointercancel', () => {
+  if (!catDrag) return;
+  clearTimeout(catDrag.timer);
+  const d = catDrag;
+  catDrag = null;
+  if (!d.active) return;
+  d.row.classList.remove('cat-dragging');
+  d.row.style.position = '';
+  d.row.style.left = '';
+  d.row.style.top = '';
+  d.row.style.width = '';
+  document.body.classList.remove('cat-drag-mode');
+  if (d.ph && d.ph.parentNode) { d.ph.parentNode.insertBefore(d.row, d.ph); d.ph.remove(); }
+});
+
 // 按钮位于弹窗模板内，挂载后才存在，使用事件委托绑定
 document.addEventListener('click', e => {
   if (e.target.closest('#btn-manage-sub')) { e.preventDefault(); openCatManage('expense', $('#tx-group').value); }
