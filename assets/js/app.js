@@ -2382,6 +2382,34 @@ function syncBodyScrollLock() {
   const el = $(sel);
   if (el) new MutationObserver(syncBodyScrollLock).observe(el, { attributes: true, attributeFilter: ['class'] });
 });
+
+/* 手机软键盘：抽屉高度跟随可视视口，聚焦的输入框自动滚到可见位置 */
+function syncViewportHeight() {
+  const h = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+  document.documentElement.style.setProperty('--vvh', Math.round(h) + 'px');
+}
+syncViewportHeight();
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', syncViewportHeight);
+  window.visualViewport.addEventListener('scroll', syncViewportHeight);
+}
+window.addEventListener('resize', syncViewportHeight);
+window.addEventListener('orientationchange', () => setTimeout(syncViewportHeight, 300));
+document.addEventListener('focusin', e => {
+  const el = e.target;
+  if (!el || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+  const mask = $('#modal-mask');
+  if (!mask || mask.classList.contains('hidden') || !mask.contains(el)) return;
+  setTimeout(() => {
+    syncViewportHeight();
+    const box = el.getBoundingClientRect();
+    const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+    // 输入框已被键盘挡住时才滚动，避免每次聚焦都跳一下
+    if (box.bottom > vh - 12 || box.top < 8) {
+      try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) { el.scrollIntoView(); }
+    }
+  }, 300);
+});
 syncBodyScrollLock();
 
 const handleModalClick = async e => {
