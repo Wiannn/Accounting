@@ -3635,7 +3635,19 @@ function openWageModal(wid) {
 }
 
 /* ---------- 设置页（报表/备份） ---------- */
-$('#report-all').addEventListener('change', e => { $('#report-month').disabled = e.target.checked; });
+// 月度报表导出：面板只留标题与入口，参数放到小弹窗里确认
+function openReportExportModal() {
+  $('#modal').innerHTML =
+    '<div class="modal-head"><h2>月度报表</h2><button class="modal-x" data-close>&times;</button></div>'
+    + '<p class="panel-desc">收入、支出、应收台账、收款、发票、工资，按月份筛选。</p>'
+    + '<div class="form-grid"><label>报表月份 <input type="month" id="report-month" value="' + monthStr() + '"></label></div>'
+    + '<label class="check settings-check"><input type="checkbox" id="report-all"> 导出全部数据（不按月份过滤）</label>'
+    + '<div class="modal-foot"><button class="ghost" data-close>取消</button><button class="primary" id="btn-export-xlsx">导出</button></div>';
+  $('#modal-mask').classList.remove('hidden');
+  $('#report-all').addEventListener('change', e => { $('#report-month').disabled = e.target.checked; });
+  $('#btn-export-xlsx').addEventListener('click', runReportExport);
+}
+$('#btn-open-report').addEventListener('click', openReportExportModal);
 
 // Excel 导出库按需加载：首屏只下载页面本身，点导出时才下载 xlsx.min.js
 let xlsxLoading = null;
@@ -3652,7 +3664,7 @@ function ensureXLSX() {
   return xlsxLoading;
 }
 
-$('#btn-export-xlsx').addEventListener('click', async () => {
+async function runReportExport() {
   if (typeof XLSX === 'undefined') {
     toast('首次导出需加载组件，请稍候…');
     try { await ensureXLSX(); } catch (err) { alert(err.message); return; }
@@ -3720,10 +3732,11 @@ $('#btn-export-xlsx').addEventListener('click', async () => {
   try {
     await exportWorkbook(wb, '账本报表_' + label + '.xlsx');
     toast(isNativeApp() ? 'Excel 已生成，可保存或分享' : 'Excel 已导出');
+    closeModal();
   } catch (err) {
     alert('Excel 导出失败：' + err.message);
   }
-});
+}
 
 // 客户选择下拉：进入设置页时按客户名重新填充
 function renderExportCustSelect() {
@@ -4064,7 +4077,6 @@ async function importBackup(file) {
     });
     await loadState();
   }
-  $('#report-month').value = monthStr();
   if ($('#tx-date')) $('#tx-date').value = todayStr();
   renderPage(currentPage); // 打开网页即渲染当前页（默认记一笔），避免首屏空白需切页才出数据
   renderUnpaid();
