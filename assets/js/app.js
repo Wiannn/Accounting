@@ -1437,7 +1437,7 @@ function renderCatManage() {
       + (name === catDeleting ? catDelPanelHtml(name, n) : '');
   }).join('');
   $('#cat-manage-body').innerHTML =
-    '<div class="cat-add-row"><input type="text" id="cat-add-input" autocomplete="off" placeholder="输入新' + (isExp ? '子分类' : '费用类型') + '名称">'
+    '<div class="cat-add-row"><input type="text" id="cat-add-input" autocomplete="off" placeholder="分类名称">'
     + '<button class="primary small" id="btn-cat-add">添加</button></div>'
     + '<p class="panel-desc">共 ' + list.length + ' 个' + (isExp ? '子分类' : '费用类型') + ' · 长按可拖动排序</p>'
     + (rows || '<div class="empty">还没有分类，先在上方添加</div>');
