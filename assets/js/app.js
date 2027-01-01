@@ -3636,16 +3636,33 @@ function openWageModal(wid) {
 
 /* ---------- 设置页（报表/备份） ---------- */
 // 月度报表导出：面板只留标题与入口，参数放到小弹窗里确认
+function syncReportFilter() {
+  const all = $('#report-all').checked;
+  const rng = $('#report-range-on').checked;
+  $('#report-month').disabled = all || rng;
+  $('#report-range-on').disabled = all;
+  $('#report-range-row').classList.toggle('hidden', !rng);
+  $('#report-start').disabled = all || !rng;
+  $('#report-end').disabled = all || !rng;
+}
 function openReportExportModal() {
+  const ms = monthStr();
   $('#modal').innerHTML =
     '<div class="modal-head"><h2>月度报表</h2><button class="modal-x" data-close>&times;</button></div>'
-    + '<p class="panel-desc">收入、支出、应收台账、收款、发票、工资，按月份筛选。</p>'
-    + '<div class="form-grid"><label>报表月份 <input type="month" id="report-month" value="' + monthStr() + '"></label></div>'
-    + '<label class="check settings-check"><input type="checkbox" id="report-all"> 导出全部数据（不按月份过滤）</label>'
+    + '<p class="panel-desc">收入、支出、应收台账、收款、发票、工资。可按月份、自定义日期范围，或导出全部。</p>'
+    + '<div class="form-grid"><label>报表月份 <input type="month" id="report-month" value="' + ms + '"></label></div>'
+    + '<label class="check settings-check"><input type="checkbox" id="report-range-on"> 自定义日期范围（精确到天）</label>'
+    + '<div class="form-grid hidden" id="report-range-row">'
+    + '<label>开始日期 <input type="date" id="report-start" value="' + ms + '-01"></label>'
+    + '<label>结束日期 <input type="date" id="report-end" value="' + todayStr() + '"></label>'
+    + '</div>'
+    + '<label class="check settings-check"><input type="checkbox" id="report-all"> 导出全部数据（不做筛选）</label>'
     + '<div class="modal-foot"><button class="ghost" data-close>取消</button><button class="primary" id="btn-export-xlsx">导出</button></div>';
   $('#modal-mask').classList.remove('hidden');
-  $('#report-all').addEventListener('change', e => { $('#report-month').disabled = e.target.checked; });
+  $('#report-all').addEventListener('change', syncReportFilter);
+  $('#report-range-on').addEventListener('change', syncReportFilter);
   $('#btn-export-xlsx').addEventListener('click', runReportExport);
+  syncReportFilter();
 }
 $('#btn-open-report').addEventListener('click', openReportExportModal);
 
@@ -3665,15 +3682,22 @@ function ensureXLSX() {
 }
 
 async function runReportExport() {
+  const all = $('#report-all').checked;
+  const useRange = !all && $('#report-range-on').checked;
+  const m = $('#report-month').value;
+  const start = ($('#report-start').value || '').slice(0, 10);
+  const end = ($('#report-end').value || '').slice(0, 10);
+  if (useRange && (!start || !end)) { toast('请填写开始和结束日期'); return; }
+  if (useRange && start > end) { toast('开始日期不能晚于结束日期'); return; }
+  const dayHit = d => { const s = String(d || '').slice(0, 10); return !!s && s >= start && s <= end; };
+  const rangeMonthHit = p => { const s = String(p || '').slice(0, 7); return !!s && s >= start.slice(0, 7) && s <= end.slice(0, 7); };
+  const inMonth = d => all ? true : (useRange ? dayHit(d) : (!m || String(d || '').indexOf(m) === 0));
+  const billInMonth = b => all ? true : (useRange ? rangeMonthHit(b.period) : (!m || b.period === m));
+  const label = all ? '全部' : (useRange ? (start + '至' + end) : (m || '全部'));
   if (typeof XLSX === 'undefined') {
     toast('首次导出需加载组件，请稍候…');
     try { await ensureXLSX(); } catch (err) { alert(err.message); return; }
   }
-  const all = $('#report-all').checked;
-  const m = $('#report-month').value;
-  const inMonth = d => all || !m || (d || '').indexOf(m) === 0;
-  const billInMonth = b => all || !m || b.period === m;
-  const label = all ? '全部' : (m || '全部');
 
   const wb = XLSX.utils.book_new();
 
@@ -3718,7 +3742,7 @@ async function runReportExport() {
 
   // 工作表5：工资表
   const r5 = [['月份', '员工', '金额(元)', '已发放(元)', '剩余(元)', '出勤(天)', '加班(天)', '缺勤(天)', '状态']];
-  S.wages.filter(w => all || !m || w.period === m)
+  S.wages.filter(w => all || (useRange ? rangeMonthHit(w.period) : (!m || w.period === m)))
     .sort((a, b) => a.period.localeCompare(b.period) || empName(a.employeeId).localeCompare(empName(b.employeeId), 'zh'))
     .forEach(w => {
       const st = wageStatus(w);
