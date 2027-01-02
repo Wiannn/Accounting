@@ -6,7 +6,7 @@
 
 安卓版下载：<https://github.com/Wiannn/Accounting/releases/latest>
 
-当前版本：1.0.14（安卓 versionCode 15）
+当前版本：1.0.15（安卓 versionCode 16）
 
 ## 功能
 
@@ -97,15 +97,15 @@
 - 回归测试：`npm test`，使用 Node.js 内置测试运行器，覆盖金额换算、部分/超额收款、差额减免、修改实收以及 Excel 日期与判重。
 
 ## 发布 APK
-1. 更新 `android/app/build.gradle`、`package.json` 和 `package-lock.json` 中的版本号，提交并推送 main；`versionCode` 必须递增（1.0.14 对应 15），`versionName` 与 package 版本保持一致。
+1. 更新 `android/app/build.gradle`、`package.json` 和 `package-lock.json` 中的版本号，提交并推送 main；`versionCode` 必须递增（1.0.15 对应 16），`versionName` 与 package 版本保持一致。
 2. 创建带更新明细的附注标签，再推送标签触发构建：
 
    ```bash
-   git tag -a --cleanup=verbatim v1.0.14 -m "公司记账 v1.0.14" -m "## 更新明细
+   git tag -a --cleanup=verbatim v1.0.15 -m "公司记账 v1.0.15" -m "## 更新明细
    - 新增或修复内容一
    - 新增或修复内容二
    - 数据与升级注意事项"
-   git push origin v1.0.14
+   git push origin v1.0.15
    ```
 
 标签正文会原样写入 GitHub Release。没有更新正文的标签会在构建前停止发布；正式发布默认设为 Latest，不再标记 Pre-release。
