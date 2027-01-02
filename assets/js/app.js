@@ -1944,6 +1944,7 @@ function pickifySelect(selectEl, opts) {
   pop.addEventListener('click', e => {
     const item = e.target.closest('[data-v]');
     if (!item) return;
+    e.preventDefault();
     e.stopPropagation();
     selectEl.value = item.dataset.v;
     selectEl.dispatchEvent(new Event('change', { bubbles: true }));
@@ -1995,6 +1996,7 @@ function initCustPick(cfg) {
   pop.addEventListener('click', e => {
     const item = e.target.closest('[data-v]');
     if (!item) return;
+    e.preventDefault();
     e.stopPropagation();
     sel.value = item.dataset.v;
     sync();
@@ -2183,13 +2185,13 @@ function openExpenseDetail(rec, draft) {
   $('#modal').innerHTML =
     '<div class="modal-head"><h2>支出详情' + (pending ? ' <span class="badge badge-warn">' + pendLabel + '</span>' : '') + '</h2><button class="modal-x" data-close>&times;</button></div>'
     + '<div class="form-grid" style="margin-top:12px;margin-bottom:0">'
-    + '<label>主分类 <select id="le-group">' + groups.map(g => '<option value="' + esc(g) + '"' + (g === d.group ? ' selected' : '') + '>' + esc(g) + '</option>').join('') + '</select></label>'
-    + (d.group === '工资' ? '' : '<label>子分类 <select id="le-sub">' + subs.map(s => '<option value="' + esc(s) + '"' + (s === d.sub ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select></label>')
+    + '<div class="field">主分类 <select id="le-group">' + groups.map(g => '<option value="' + esc(g) + '"' + (g === d.group ? ' selected' : '') + '>' + esc(g) + '</option>').join('') + '</select></div>'
+    + (d.group === '工资' ? '' : '<div class="field">子分类 <select id="le-sub">' + subs.map(s => '<option value="' + esc(s) + '"' + (s === d.sub ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select></div>')
     + '<label' + (pending ? ' class="span2"' : '') + '>日期 <input type="date" id="le-date" value="' + esc(d.date) + '"' + (pending ? ' disabled' : '') + '></label>'
     + '<label>金额（元） <input type="number" id="le-amount" min="0.01" step="0.01" inputmode="decimal" value="' + esc(d.amount) + '"></label>'
     + '<label class="span2">备注 <input type="text" id="le-note" value="' + esc(d.note) + '"></label>'
-    + (d.group === '车队' ? '<label class="span2">司机 <select id="le-driver">' + driverOptions(d.driverId) + '</select></label>' : '')
-    + (d.group === '工资' ? '<label>员工 <select id="le-employee">' + empOptions(d.employeeId) + '</select></label>' : '')
+    + (d.group === '车队' ? '<div class="field span2">司机 <select id="le-driver">' + driverOptions(d.driverId) + '</select></div>' : '')
+    + (d.group === '工资' ? '<div class="field">员工 <select id="le-employee">' + empOptions(d.employeeId) + '</select></div>' : '')
     + (d.group === '工资' ? '<label>工资月份 <input type="month" id="le-wage-period" value="' + esc(d.wagePeriod) + '"></label>' : '')
     + '</div>'
     + '<button class="primary" id="btn-ledger-save" style="margin-top:12px">保存修改</button>'
@@ -3336,19 +3338,19 @@ function openBillEditModal(billId) {
     + '<label class="edit-line">应收<input type="number" id="edit-bill-amount" step="1" min="1" inputmode="numeric" value="' + (round2(b.amount) || '') + '"></label>'
     + '<label class="edit-line">减免<input type="number" id="edit-bill-writeoff" step="1" min="0" inputmode="numeric" value="' + (round2(b.writeOff || 0)) + '"></label>'
     + '<label class="edit-line">实收<input type="number" id="edit-bill-paid" step="1" min="0" inputmode="numeric" value="' + paidOf(b.id) + '"></label>'
-    + '<label class="edit-line">收款状态<select id="edit-bill-status">'
+    + '<div class="edit-line">收款状态<select id="edit-bill-status">'
     + '<option value="unpaid"' + (st.key === 'unpaid' ? ' selected' : '') + '>待收</option>'
     + '<option value="partial"' + (st.key === 'partial' ? ' selected' : '') + '>部分收款</option>'
     + '<option value="settled"' + (st.key === 'settled' ? ' selected' : '') + '>已结清</option>'
-    + '</select></label>'
+    + '</select></div>'
     + '<label class="edit-line">待收<input type="number" id="edit-bill-remaining" step="1" min="0" inputmode="numeric" value="' + (st.remaining || 0) + '"></label>'
     + '<label class="edit-line">结账日期<input type="date" id="edit-bill-settledate" value="' + esc(lastPayDate(b.id)) + '"' + (hasPays ? '' : ' disabled') + '></label>'
     + (hasPays ? '' : '<div class="muted" style="font-size:12px;margin:-4px 0 10px">该账单暂无收款记录，结账日期来自「登记收款」</div>')
-    + '<label class="edit-line">开票状态<select id="edit-bill-inv">'
+    + '<div class="edit-line">开票状态<select id="edit-bill-inv">'
     + '<option value="none"' + (invState(b).key === 'none' ? ' selected' : '') + '>待开票</option>'
     + '<option value="partial"' + (invState(b).key === 'partial' ? ' selected' : '') + '>部分开票</option>'
     + '<option value="done"' + (invState(b).key === 'done' ? ' selected' : '') + '>已开票</option>'
-    + '</select></label>'
+    + '</select></div>'
     + '<label class="edit-line">备注<input type="text" id="edit-bill-note" value="' + esc(b.note || '') + '"></label>'
     + '<div class="modal-foot"><button class="ghost" data-close>取消</button><button class="primary" id="btn-edit-bill-save">保存</button></div>';
   $('#modal-mask').classList.remove('hidden');
